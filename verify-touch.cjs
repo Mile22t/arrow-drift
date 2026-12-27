@@ -6,5 +6,20 @@ send('pointerdown',1,400,300);send('pointerup',1,400,300);assert.equal(run('tapC
 
 // Alternating turns must always use screen axes and keep the puzzle pivot fixed.
 run('orientation=null;yaw=-.6;pitch=.4');
-for(let turn=0;turn<12;turn++){const horizontal=turn%2===0,axis=horizontal?'horizontal':'vertical',point='camera([2,3,7])',before=run(point);send('pointerdown',1,300,300);send('pointermove',1,horizontal?380:303,horizontal?303:380);send('pointerup',1,horizontal?380:303,horizontal?303:380);const after=run(point);assert.ok(Math.abs(before[horizontal?1:0]-after[horizontal?1:0])<1e-10,'Must rotate about screen '+axis+' axis after alternating turns');assert.ok(Math.hypot(...after.map((v,i)=>v-before[i]))>.1);assert.ok(run('camera([0,0,0]).every(v=>v===0)'),'Puzzle center stays fixed');const back=run('uncamera(camera([2,3,7]))');[2,3,7].forEach((v,i)=>assert.ok(Math.abs(back[i]-v)<1e-10));run("rotateScreen('"+axis+"',-.72)");const reversed=run(point);before.forEach((v,i)=>assert.ok(Math.abs(reversed[i]-v)<1e-10));run("rotateScreen('"+axis+"',.72)")}
+for(let turn=0;turn<12;turn++){const horizontal=turn%2===0,axis=horizontal?'horizontal':'vertical',point='camera([2,3,7])',before=run(point);send('pointerdown',1,300,300);send('pointermove',1,horizontal?380:300,horizontal?300:380);send('pointerup',1,horizontal?380:300,horizontal?300:380);const after=run(point);assert.ok(Math.abs(before[horizontal?1:0]-after[horizontal?1:0])<1e-10,'Must rotate about screen '+axis+' axis after alternating turns');assert.ok(Math.hypot(...after.map((v,i)=>v-before[i]))>.1);assert.ok(run('camera([0,0,0]).every(v=>v===0)'),'Puzzle center stays fixed');const back=run('uncamera(camera([2,3,7]))');[2,3,7].forEach((v,i)=>assert.ok(Math.abs(back[i]-v)<1e-10));run("rotateScreen('"+axis+"',-.92)");const reversed=run(point);before.forEach((v,i)=>assert.ok(Math.abs(reversed[i]-v)<1e-10));run("rotateScreen('"+axis+"',.92)")}
 console.log('PASS: alternating screen-axis turns, reverse drags, fixed puzzle center and inverse picking.');
+
+run('orientation=null;yaw=0;pitch=0');
+const front=()=>run('camera([0,0,1])');
+send('pointerdown',1,300,300);
+send('pointermove',1,350,350);
+const diagonal=front();
+assert.ok(diagonal[0]>.3 && diagonal[1]<-.3);
+send('pointermove',1,350,400);
+assert.ok(Math.abs(front()[0]-diagonal[0])<1e-10 && front()[1]<diagonal[1]);
+send('pointermove',1,350,350);
+send('pointermove',1,300,300);
+send('pointerup',1,300,300);
+assert.ok(Math.abs(front()[2]-1)<1e-10);
+assert.equal(run('tapCount'),1);
+console.log('PASS: diagonal, changing direction mid-drag and retracing without a tap');
