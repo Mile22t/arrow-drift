@@ -3,16 +3,16 @@ const {directions:DIR,names,canExit,generate,shuffle:shuffleDirections}=Puzzle3D
 const $=id=>document.getElementById(id),canvas=$('canvas'),renderer=typeof DepthRenderer==='function'?new DepthRenderer(canvas):null;
 const CAMERA_DISTANCE=48;
 function randomSeed(){const data=new Uint32Array(1);crypto.getRandomValues(data);return data[0]}
-let blocks=[],initial=[],dims=[8,8,16],total=1024,shuffles=5,hints=3,startedAt=null,finishedMs=null,best=null,yaw=-.6,pitch=.4,zoom=1,panX=0,panY=0,width=600,height=600,faces=[],flight=null,flash=null,hintId=null,hoverId=null,locked=false,frame=0;
+let blocks=[],initial=[],dims=[8,8,16],total=1024,shuffles=5,hints=3,startedAt=null,finishedMs=null,best=null,yaw=-.6,pitch=-1.2,zoom=1,panX=0,panY=0,width=600,height=600,faces=[],flight=null,flash=null,hintId=null,hoverId=null,locked=false,frame=0;
 const colors=[[203,221,177],[203,221,177],[239,206,158],[239,206,158],[174,211,210],[174,211,210]];
 const normals=DIR;
 const bases=[[[0,0,1],[0,1,0]],[[0,0,1],[0,1,0]],[[1,0,0],[0,0,1]],[[1,0,0],[0,0,1]],[[1,0,0],[0,1,0]],[[1,0,0],[0,1,0]]];
 const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
 // Orientation maps puzzle-centered coordinates into screen coordinates.
 let orientation=null,orientationYaw=null,orientationPitch=null;
-function viewMatrix(){if(!orientation||orientationYaw!==yaw||orientationPitch!==pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);orientation=[[c,s*b,s*a],[0,a,-b],[-s,c*b,c*a]];orientationYaw=yaw;orientationPitch=pitch}return orientation}
+function viewMatrix(){if(!orientation||orientationYaw!==yaw||orientationPitch!==pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);orientation=[[c,-s,0],[a*s,a*c,-b],[b*s,b*c,a]];orientationYaw=yaw;orientationPitch=pitch}return orientation}
 function camera(p){return viewMatrix().map(row=>dot(row,p))}
-function rotateScreen(axis,angle){const m=viewMatrix(),c=Math.cos(angle),s=Math.sin(angle),r=axis==='horizontal'?[[c,0,s],[0,1,0],[-s,0,c]]:[[1,0,0],[0,c,-s],[0,s,c]];orientation=r.map(row=>[0,1,2].map(j=>row.reduce((sum,v,i)=>sum+v*m[i][j],0)))}
+function turnStack(axis,angle){if(axis==='horizontal')yaw+=angle;else pitch+=angle}
 let cachedScale=1;
 function computeScale(){return Math.min(width,height)*.78/Math.hypot(...dims)*zoom}
 function scale(){return cachedScale}
@@ -43,16 +43,10 @@ function finish(){locked=true;if(finishedMs===null)finishedMs=elapsed();const re
 $('shuffle').onclick=()=>{if(locked||flight||shuffles<=0)return;beginRun();blocks=shuffleDirections(blocks,Math.floor(Math.random()*4294967296));shuffles--;hintId=null;flash=null;update();$('status').textContent='Shuffled';requestPaint()};
 $('startTimer').onclick=beginRun;
 
-// Rotate around the screen-plane axis perpendicular to each drag segment.
-const dragSpeed=.0115;
+// Spin about the 16-cell Z axis before tipping around screen X.
 function dragTurn(dx,dy){
-  const length=Math.hypot(dx,dy);
-  if(!length)return;
-  const x=dy/length,y=dx/length,angle=length*dragSpeed;
-  const c=Math.cos(angle),s=Math.sin(angle),t=1-c;
-  const r=[[c+x*x*t,x*y*t,y*s],[x*y*t,c+y*y*t,-x*s],[-y*s,x*s,c]];
-  const m=viewMatrix();
-  orientation=r.map(row=>[0,1,2].map(j=>row[0]*m[0][j]+row[1]*m[1][j]+row[2]*m[2][j]));
+  yaw+=dx*.0115;
+  pitch+=dy*.0115;
 }
 const pointers=new Map();let pinch=null;
 function pinchSnapshot(){const pair=[...pointers.values()].slice(0,2);if(pair.length<2){pinch=null;return}const [a,b]=pair;pinch={distance:Math.max(1,Math.hypot(b.x-a.x,b.y-a.y)),x:(a.x+b.x)/2,y:(a.y+b.y)/2,zoom,panX,panY}}
@@ -61,7 +55,7 @@ canvas.addEventListener('pointerdown',e=>{e.preventDefault();beginRun();const r=
 canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,p=pointers.get(e.pointerId);if(!p){if(e.pointerType==='touch')return;const b=hit(x,y);if(hoverId!==(b?.id??null)){hoverId=b?.id??null;requestPaint()}return}e.preventDefault();p.x=x;p.y=y;if(pointers.size>=2){if(!pinch)pinchSnapshot();const [a,b]=[...pointers.values()],distance=Math.max(1,Math.hypot(b.x-a.x,b.y-a.y)),midX=(a.x+b.x)/2,midY=(a.y+b.y)/2;zoom=Math.min(3,Math.max(.65,pinch.zoom*distance/pinch.distance));const ratio=zoom/pinch.zoom;panX=midX-width/2-(pinch.x-width/2-pinch.panX)*ratio;panY=midY-height*.49-(pinch.y-height*.49-pinch.panY)*ratio;cachedScale=computeScale();preventGestureTap();requestPaint();return}if(!p.moved&&Math.hypot(x-p.startX,y-p.startY)>6){p.moved=true;p.lastX=p.startX;p.lastY=p.startY}if(p.moved){const dx=x-p.lastX,dy=y-p.lastY;if(e.shiftKey||p.pan){panX+=dx;panY+=dy}else if(!p.suppress){dragTurn(dx,dy)}requestPaint()}p.lastX=x;p.lastY=y});
 function finishPointer(e,cancelled=false){const p=pointers.get(e.pointerId);if(!p)return;const isTap=!cancelled&&pointers.size===1&&!p.suppress&&!p.moved;pointers.delete(e.pointerId);if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);if(pointers.size){preventGestureTap();pinchSnapshot()}else pinch=null;if(isTap)release(hit(p.x,p.y))}
 canvas.addEventListener('pointerup',e=>finishPointer(e));canvas.addEventListener('pointercancel',e=>finishPointer(e,true));canvas.addEventListener('lostpointercapture',e=>finishPointer(e,true));canvas.addEventListener('pointerleave',()=>{hoverId=null;requestPaint()});
-canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();beginRun();zoom=Math.min(3,Math.max(.65,zoom-e.deltaY*.001));requestPaint()},{passive:false});canvas.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();beginRun();if(e.key==='ArrowLeft')rotateScreen('horizontal',-.18);if(e.key==='ArrowRight')rotateScreen('horizontal',.18);if(e.key==='ArrowUp')rotateScreen('vertical',.18);if(e.key==='ArrowDown')rotateScreen('vertical',-.18);requestPaint()}});
-$('left').onclick=()=>{beginRun();rotateScreen('horizontal',-Math.PI/2);requestPaint()};$('right').onclick=()=>{beginRun();rotateScreen('horizontal',Math.PI/2);requestPaint()};$('up').onclick=()=>{beginRun();rotateScreen('vertical',Math.PI/4);requestPaint()};$('down').onclick=()=>{beginRun();rotateScreen('vertical',-Math.PI/4);requestPaint()};$('home').onclick=()=>{orientation=null;yaw=-.6;pitch=.4;zoom=1;panX=0;panY=0;requestPaint()};$('zoomIn').onclick=()=>{beginRun();zoom=Math.min(3,zoom+.2);requestPaint()};$('zoomOut').onclick=()=>{beginRun();zoom=Math.max(.65,zoom-.2);requestPaint()};$('restart').onclick=()=>{if(!locked&&!flight)restart()};$('hint').onclick=()=>{if(locked||flight||hints<=0)return;beginRun();const b=blocks.find(b=>canExit(b,blocks));if(b){hints--;hintId=b.id;update();const d=DIR[b.d];orientation=null;yaw=-Math.atan2(d[0],d[2])+.38;pitch=d[1]?(d[1]*Math.PI/2-.35):.35;$('cubeSelect').value=b.id;$('status').textContent='Highlighted';requestPaint()}};$('release').onclick=()=>release(blocks.find(b=>b.id===Number($('cubeSelect').value)));$('cubeSelect').onchange=()=>{beginRun();hintId=Number($('cubeSelect').value);requestPaint()};$('modal').addEventListener('cancel',e=>e.preventDefault());new ResizeObserver(resize).observe(canvas);start();resize();clock();
+canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();beginRun();zoom=Math.min(3,Math.max(.65,zoom-e.deltaY*.001));requestPaint()},{passive:false});canvas.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();beginRun();if(e.key==='ArrowLeft')turnStack('horizontal',-.18);if(e.key==='ArrowRight')turnStack('horizontal',.18);if(e.key==='ArrowUp')turnStack('vertical',.18);if(e.key==='ArrowDown')turnStack('vertical',-.18);requestPaint()}});
+$('left').onclick=()=>{beginRun();turnStack('horizontal',-Math.PI/2);requestPaint()};$('right').onclick=()=>{beginRun();turnStack('horizontal',Math.PI/2);requestPaint()};$('up').onclick=()=>{beginRun();turnStack('vertical',Math.PI/4);requestPaint()};$('down').onclick=()=>{beginRun();turnStack('vertical',-Math.PI/4);requestPaint()};$('home').onclick=()=>{orientation=null;yaw=-.6;pitch=-1.2;zoom=1;panX=0;panY=0;requestPaint()};$('zoomIn').onclick=()=>{beginRun();zoom=Math.min(3,zoom+.2);requestPaint()};$('zoomOut').onclick=()=>{beginRun();zoom=Math.max(.65,zoom-.2);requestPaint()};$('restart').onclick=()=>{if(!locked&&!flight)restart()};$('hint').onclick=()=>{if(locked||flight||hints<=0)return;beginRun();const b=blocks.find(b=>canExit(b,blocks));if(b){hints--;hintId=b.id;update();const d=DIR[b.d];orientation=null;yaw=d[2]?-.6:Math.atan2(-d[0],-d[1])+.38;pitch=d[2]?(d[2]>0?-.35:.35-Math.PI):-1.2;$('cubeSelect').value=b.id;$('status').textContent='Highlighted';requestPaint()}};$('release').onclick=()=>release(blocks.find(b=>b.id===Number($('cubeSelect').value)));$('cubeSelect').onchange=()=>{beginRun();hintId=Number($('cubeSelect').value);requestPaint()};$('modal').addEventListener('cancel',e=>e.preventDefault());new ResizeObserver(resize).observe(canvas);start();resize();clock();
 
 
