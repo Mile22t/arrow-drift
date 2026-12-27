@@ -8,12 +8,13 @@ const colors=[[203,221,177],[203,221,177],[239,206,158],[239,206,158],[174,211,2
 const normals=DIR;
 const bases=[[[0,0,1],[0,1,0]],[[0,0,1],[0,1,0]],[[1,0,0],[0,0,1]],[[1,0,0],[0,0,1]],[[1,0,0],[0,1,0]],[[1,0,0],[0,1,0]]];
 const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
-function camera(p){let x=p[0]*Math.cos(yaw)+p[2]*Math.sin(yaw),z=-p[0]*Math.sin(yaw)+p[2]*Math.cos(yaw);return [x,p[1]*Math.cos(pitch)-z*Math.sin(pitch),p[1]*Math.sin(pitch)+z*Math.cos(pitch)]}
+// Apply tilt first so horizontal orbit always uses the screen's vertical axis.
+function camera(p){const y=p[1]*Math.cos(pitch)-p[2]*Math.sin(pitch),z=p[1]*Math.sin(pitch)+p[2]*Math.cos(pitch);return[p[0]*Math.cos(yaw)+z*Math.sin(yaw),y,-p[0]*Math.sin(yaw)+z*Math.cos(yaw)]}
 let cachedScale=1;
 function computeScale(){return Math.min(width,height)*.78/Math.hypot(...dims)*zoom}
 function scale(){return cachedScale}
 function project(p){const q=camera(p),distance=CAMERA_DISTANCE-q[2],s=cachedScale*CAMERA_DISTANCE/Math.max(1,distance);return [width/2+panX+q[0]*s,height*.49+panY-q[1]*s,q[2]]}
-function uncamera(q){const y=q[1]*Math.cos(pitch)+q[2]*Math.sin(pitch),z=-q[1]*Math.sin(pitch)+q[2]*Math.cos(pitch);return[q[0]*Math.cos(yaw)-z*Math.sin(yaw),y,q[0]*Math.sin(yaw)+z*Math.cos(yaw)]}
+function uncamera(q){const x=q[0]*Math.cos(yaw)-q[2]*Math.sin(yaw),z=q[0]*Math.sin(yaw)+q[2]*Math.cos(yaw);return[x,q[1]*Math.cos(pitch)+z*Math.sin(pitch),-q[1]*Math.sin(pitch)+z*Math.cos(pitch)]}
 
 function exposedFace(b,f,map){if(flight&&b.id===flight.block.id)return true;const n=normals[f],axis=n.findIndex(v=>v!==0),other=[0,1,2].filter(i=>i!==axis),p=[...b.p];p[axis]+=n[axis]>0?b.s[axis]:-1;for(let a=0;a<b.s[other[0]];a++)for(let c=0;c<b.s[other[1]];c++){p[other[0]]=b.p[other[0]]+a;p[other[1]]=b.p[other[1]]+c;if(!map.has(p.join(',')))return true}return false}
 function paint(){frame=0;cachedScale=computeScale();const now=performance.now(),map=Puzzle3D.occupancy(blocks);faces=[];
