@@ -55,6 +55,6 @@ canvas{height:clamp(280px,calc(100vh - 285px),820px);height:clamp(280px,calc(100
 #settings #shadow{width:100%;padding:0;margin:0;height:30px;accent-color:#558668;background:transparent;cursor:pointer}
 .dark #settings #shadow{accent-color:#98dab6}
 .sample{grid-area:1/2/3/3;position:relative;height:48px;filter:drop-shadow(0 1px 1px #0003)}
-.sample i{position:absolute;inset:0;background:white;clip-path:polygon(50% 0,100% 25%,50% 50%,0 25%)}
+.sample i{position:absolute;inset:0;background:var(--block-color,white);clip-path:polygon(50% 0,100% 25%,50% 50%,0 25%)}
 .sample i:nth-child(2){clip-path:polygon(0 25%,50% 50%,50% 100%,0 75%);filter:brightness(calc(1 - var(--shadow) * .35))}
 .sample i:last-child{clip-path:polygon(100% 25%,50% 50%,50% 100%,100% 75%);filter:brightness(calc(1 - var(--shadow)))}

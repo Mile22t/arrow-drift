@@ -8,7 +8,8 @@ quad(base,-hu,-hv,hu,hv,color);
 if(f.exposed===false)continue;
 const edge=color.map(x=>x*.78),line=(a,b,width,rgb)=>{const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(!length)return;const nx=-dy/length*width/2,ny=dx/length*width/2,p=[corner(a[0]+nx,a[1]+ny,.003),corner(b[0]+nx,b[1]+ny,.003),corner(b[0]-nx,b[1]-ny,.003),corner(a[0]-nx,a[1]-ny,.003)];tri(detail,p[0],p[1],p[2],rgb);tri(detail,p[0],p[2],p[3],rgb)};
 quad(detail,-hu,-hv,hu,-hv+.012,edge,.002);quad(detail,-hu,hv-.012,hu,hv,edge,.002);quad(detail,-hu,-hv,-hu+.012,hv,edge,.002);quad(detail,hu-.012,-hv,hu,hv,edge,.002);
-const d=f.direction,parallel=d.reduce((s,x,i)=>s+x*normal[i],0),ink=[0,0,0];
+const d=f.direction,parallel=d.reduce((s,x,i)=>s+x*normal[i],0),brightness=.213*color[0]+.715*color[1]+.072*color[2];
+const ink=brightness<118?[255,255,255]:[0,0,0];
 if(Math.abs(parallel)<.5){
   const dx=d.reduce((s,n,i)=>s+n*u[i],0);
   const dy=d.reduce((s,n,i)=>s+n*v[i],0);

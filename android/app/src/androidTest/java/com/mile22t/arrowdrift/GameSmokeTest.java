@@ -94,13 +94,14 @@ public class GameSmokeTest {
         assertEquals("true", js(webView, "['2×1×1','1×2×1','1×1×2','2×2×1','2×1×2','1×2×2'].every(s=>document.getElementById('cubeSelect').textContent.includes(s))"));
         assertEquals("true", js(webView, "$('settings').open && !!document.querySelector('#settings #restart') && !document.querySelector('#hint,.view-controls')"));
         assertEquals("true", js(webView, "$('shadow').value='15';$('shadow').oninput();shadowStrength===0.15"));
+        assertEquals("true", js(webView, "$('blockColor').value='#37537c';$('blockColor').onchange();blockRGB.join(',')==='55,83,124'"));
         String paused = js(webView, "elapsed()");
         assertEquals("true", js(webView, "$('background').options.length===8"));
         js(webView, "$('dark').click();$('background').value='ocean';$('background').onchange()");
         assertEquals("true", js(webView, "document.documentElement.matches('.dark[data-background=ocean]')"));
         assertEquals(paused, js(webView, "elapsed()"));
         js(webView, "$('cancelSettings').click()");
-        assertEquals("true", js(webView, "shadowStrength===preferences.shadow/100 && !document.documentElement.classList.contains('dark')"));
+        assertEquals("true", js(webView, "blockRGB.join(',')==='255,255,255' && shadowStrength===preferences.shadow/100 && !document.documentElement.classList.contains('dark')"));
         js(webView, "$('gear').click();$('restart').click()");
         assertEquals("true", js(webView, "!$('settings').open && startedAt===null"));
         assertEquals("true", js(webView,
