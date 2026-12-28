@@ -13,3 +13,39 @@ canvas{height:clamp(280px,calc(100vh - 285px),820px);height:clamp(280px,calc(100
 #settings #restart{background:#edf2e8;color:#314e3c;border:1px solid #cedac9}
 #settings .settings-actions button{flex:1}
 #settings #cancelSettings{background:transparent;color:#395740;border:1px solid #bac6b6}
+#settings{padding:22px;max-height:92vh;overflow:auto}
+#settings form{gap:12px}
+#settings h2{margin:0;font-size:30px}
+#settings .theme-toggle{display:flex;align-items:center;justify-content:space-between}
+#settings #dark{-webkit-appearance:none;appearance:none;width:44px;height:26px;padding:3px;margin:0;border:0;border-radius:16px;background:#83928a;cursor:pointer}
+#dark::before{content:"";display:block;background:white;width:20px;height:20px;border-radius:50%}
+#settings #dark:checked{background:#39835e}
+#dark:checked::before{transform:translateX(18px)}
+#settings select,#settings input{min-width:0}
+#settings::backdrop{backdrop-filter:none;background:#17272042}
+.viewport{border-radius:12px;background:var(--board)}
+:root{--board:radial-gradient(ellipse at 50% 60%,#e4ecd9,#f5f7ed 50%,#fffefa 73%);--pattern:#34486020}
+[data-background=sky]{--board:linear-gradient(#c2dbf5,#ebf6ff)}
+[data-background=sand]{--board:linear-gradient(145deg,#ffeacc,#e9c59a)}
+[data-background=lilac]{--board:radial-gradient(#f6eeff,#d7caf0)}
+[data-background=rose]{--board:radial-gradient(circle,var(--pattern) 1.3px,transparent 1.5px) 0 0/17px 17px,#f6dce2}
+[data-background=ocean]{--board:linear-gradient(var(--pattern) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,var(--pattern) 1px,transparent 1px) 0 0/28px 28px,#c1e4ea}
+[data-background=mint]{--board:repeating-linear-gradient(135deg,transparent 0 16px,var(--pattern) 16px 18px),#ceebda}
+[data-background=slate]{--board:repeating-radial-gradient(circle,var(--pattern) 0 1px,transparent 2px 28px),#cad3df}
+.dark{color-scheme:dark;--pattern:#ffffff13}
+.dark[data-background=sage]{--board:radial-gradient(#30483a,#15211b)}
+.dark[data-background=sky]{--board:linear-gradient(#182840,#30567b)}
+.dark[data-background=sand]{--board:linear-gradient(145deg,#573d2d,#302420)}
+.dark[data-background=lilac]{--board:radial-gradient(#493956,#241e32)}
+.dark[data-background=rose] .viewport{background-color:#452933}
+.dark[data-background=ocean] .viewport{background-color:#163742}
+.dark[data-background=mint] .viewport{background-color:#184035}
+.dark[data-background=slate] .viewport{background-color:#222d40}
+.dark body{background:#101815;color:#eef7ee}
+.dark .game,.dark dialog,.dark #gear{background:#1b2622;color:#edf5ef;border-color:#394c43}
+.dark .brand small,.dark .progress,.dark .race-actions button,.dark #settings #restart{background:#34483e;color:#ebf8ee;border-color:#50695b}
+.dark .progress div,.dark dialog button,.dark .race-actions button:first-child{background:#8ac7a4;color:#12241b}
+.dark #settings select,.dark #settings input,.dark #settings #cancelSettings{background:#101815;color:#eef7ee;border-color:#51665c}
+.dark .race-times strong,.dark .race-times>span:last-child strong,.dark .dimension,.dark #remaining,.dark .race-times>span,.dark p,.dark .eyebrow{color:#cadcd0}
+.dark .bottom{border-color:#394c43}
+.dimension{color:#45574c}

@@ -93,7 +93,14 @@ public class GameSmokeTest {
 
         assertEquals("true", js(webView, "['2×1×1','1×2×1','1×1×2','2×2×1','2×1×2','1×2×2'].every(s=>document.getElementById('cubeSelect').textContent.includes(s))"));
         assertEquals("true", js(webView, "$('settings').open && !!document.querySelector('#settings #restart') && !document.querySelector('#hint,.view-controls')"));
-        js(webView, "$('restart').click()");
+        String paused = js(webView, "elapsed()");
+        assertEquals("true", js(webView, "$('background').options.length===8"));
+        js(webView, "$('dark').click();$('background').value='ocean';$('background').onchange()");
+        assertEquals("true", js(webView, "document.documentElement.matches('.dark[data-background=ocean]')"));
+        assertEquals(paused, js(webView, "elapsed()"));
+        js(webView, "$('cancelSettings').click()");
+        assertEquals("true", js(webView, "!document.documentElement.classList.contains('dark')"));
+        js(webView, "$('gear').click();$('restart').click()");
         assertEquals("true", js(webView, "!$('settings').open && startedAt===null"));
         assertEquals("true", js(webView,
             "(()=>{const count=blocks.length;const map=Puzzle3D.occupancy(blocks);" +

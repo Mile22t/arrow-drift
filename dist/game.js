@@ -26,6 +26,23 @@ function project(p){const q=camera(p),distance=CAMERA_DISTANCE-q[2],s=cachedScal
 function uncamera(q){const m=viewMatrix();return[0,1,2].map(i=>q.reduce((sum,v,j)=>sum+v*m[j][i],0))}
 
 function exposedFace(b,f,map){if(moves.has(b.id))return true;const n=normals[f],axis=n.findIndex(v=>v!==0),other=[0,1,2].filter(i=>i!==axis),p=[...b.p];p[axis]+=n[axis]>0?b.s[axis]:-1;for(let a=0;a<b.s[other[0]];a++)for(let c=0;c<b.s[other[1]];c++){p[other[0]]=b.p[other[0]]+a;p[other[1]]=b.p[other[1]]+c;if(!map.has(p.join(',')))return true}return false}
+// Freeze a single clock shared by the timer, shuffles and moving pieces.
+let settingsOpened=null;
+let pausedDuration=0;
+function gameNow(){
+  return (settingsOpened??performance.now())-pausedDuration;
+}
+function resumeGame(){
+  if(settingsOpened===null)return;
+  pausedDuration+=performance.now()-settingsOpened;
+  settingsOpened=null;
+  applyAppearance(preferences);
+  requestPaint();
+}
+function closeSettings(){
+  $('settings').close();
+  resumeGame();
+}
 let shuffleAnimation=null;
 const shuffleDuration=1000;
 function smooth(t){
@@ -56,7 +73,7 @@ function applyShuffle(next){
   const changed=new Set(next.filter((b,i)=>b.d!==blocks[i].d).map(b=>b.id));
   blocks=next;
   const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  shuffleAnimation=reduced?null:{changed,start:performance.now()};
+  shuffleAnimation=reduced?null:{changed,start:gameNow()};
   requestPaint();
 }
 function arrowAngle(block,now){
@@ -65,28 +82,30 @@ function arrowAngle(block,now){
   const t=Math.max(0,Math.min(1,(now-shuffleAnimation.start-delay)/320));
   return Math.PI*(1-t*t*(3-2*t));
 }
-function paint(){frame=0;cachedScale=computeScale();advanceMoves(performance.now());
-const now=performance.now();
+function paint(){frame=0;cachedScale=computeScale();advanceMoves(gameNow());
+const now=gameNow();
 const pose=shufflePose(now);
 const map=Puzzle3D.occupancy(blocks.filter(b=>!moves.has(b.id)));faces=[];
 for(const b of visibleBlocks()){
   const turn=arrowAngle(b,now);
   const center=mul(position(b).map((v,i)=>v+(b.s[i]-1)/2-(dims[i]-1)/2),pose.spread);
-  for(let f=0;f<6;f++){const normal=normals[f],trans=camera(normal),[u,v]=bases[f],c=add(center,normal.map((v,i)=>v*((b.s[i]/2-.035)*pose.size))),q=camera(c);if(dot(trans,[-q[0],-q[1],CAMERA_DISTANCE-q[2]])<=.001)continue;let rgb=[255,255,255];if(b.id===selectedId)rgb=[255,220,110];if(b.id===hoverId)rgb=rgb.map(v=>Math.min(255,v+15));const shade=.68+.32*Math.max(0,dot(trans,[-.28,.42,.86]));faces.push({size:pose.size,b,c,u,v,normal,hu:u.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),hv:v.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),rgb:rgb.map(x=>x*shade),turn,direction:DIR[b.d],exposed:!!shuffleAnimation||exposedFace(b,f,map)})}}
+  for(let f=0;f<6;f++){const normal=normals[f],trans=camera(normal),[u,v]=bases[f],c=add(center,normal.map((v,i)=>v*((b.s[i]/2-.035)*pose.size))),q=camera(c);if(dot(trans,[-q[0],-q[1],CAMERA_DISTANCE-q[2]])<=.001)continue;let rgb=[255,255,255];if(b.id===selectedId)rgb=[255,220,110];if(b.id===hoverId)rgb=rgb.map(v=>Math.min(255,v+15));const shade=.57+.43*Math.max(0,dot(trans,[-.28,.42,.86]));faces.push({size:pose.size,b,c,u,v,normal,hu:u.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),hv:v.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),rgb:rgb.map(x=>x*shade),turn,direction:DIR[b.d],exposed:!!shuffleAnimation||exposedFace(b,f,map)})}}
 if(renderer)renderer.render(faces,{camera,width,height,panX,panY,focal:cachedScale*CAMERA_DISTANCE,distance:CAMERA_DISTANCE});
-if(moves.size||shuffleAnimation)requestPaint();
+if(settingsOpened===null&&(moves.size||shuffleAnimation))requestPaint();
 }
 function requestPaint(){if(!frame)frame=requestAnimationFrame(paint)}
 function resize(){const r=canvas.getBoundingClientRect();width=r.width;height=r.height;const dpr=Math.min(2,window.devicePixelRatio||1);if(renderer)renderer.resize(width,height,dpr);requestPaint()}
 function hit(x,y){const focal=cachedScale*CAMERA_DISTANCE,origin=uncamera([0,0,CAMERA_DISTANCE]),direction=uncamera([(x-width/2-panX)/focal,-(y-height*.49-panY)/focal,-1]);let closest=Infinity,found=null;for(const b of blocks){const pos=position(b);let enter=0,exit=Infinity;for(let i=0;i<3;i++){const low=pos[i]-dims[i]/2+.035,high=low+b.s[i]-.07;if(Math.abs(direction[i])<1e-9){if(origin[i]<low||origin[i]>high){enter=Infinity;break}}else{let t0=(low-origin[i])/direction[i],t1=(high-origin[i])/direction[i];if(t0>t1)[t0,t1]=[t1,t0];enter=Math.max(enter,t0);exit=Math.min(exit,t1)}}if(enter<=exit&&exit>0&&enter<closest){closest=enter;found=b}}return found}
 
 function timeText(ms){const tenth=Math.floor(ms/100),seconds=Math.floor(tenth/10);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')+'.'+tenth%10}
-function elapsed(){return finishedMs??(startedAt===null?0:(shuffleAnimation?.start??performance.now())-startedAt)}
-function beginRun(){if(!locked&&startedAt===null){startedAt=performance.now();$('startTimer').textContent='Run in progress';$('startTimer').disabled=true}}
-const preferences={speed:150,mode:'race',minutes:15,shuffleLimit:5};
+function elapsed(){return finishedMs??(startedAt===null?0:(shuffleAnimation?.start??gameNow())-startedAt)}
+function beginRun(){if(!locked&&startedAt===null){startedAt=gameNow();$('startTimer').textContent='Run in progress';$('startTimer').disabled=true}}
+const preferences={speed:150,mode:'race',minutes:15,dark:false,background:"sage",shuffleLimit:5};
 const settingsKey='arrow-drift-settings';
 try{
   const saved=JSON.parse(localStorage.getItem(settingsKey));
+  preferences.dark=saved?.dark===true;
+  if(Array.from($('background').options||[]).some(option=>option.value===saved?.background))preferences.background=saved.background;
   if(Number.isInteger(saved?.shuffleLimit)&&saved.shuffleLimit>=0&&saved.shuffleLimit<=99)preferences.shuffleLimit=saved.shuffleLimit;
   if([75,150,300].includes(saved?.speed))preferences.speed=saved.speed;
   if(saved?.mode==='trial')preferences.mode='trial';
@@ -103,7 +122,7 @@ function expireRound(){
   $('resultText').textContent=blocks.length+' pieces left.';
   $('continue').textContent='Try a new puzzle';
   $('continue').onclick=()=>{$('modal').close();restart()};
-  if($('settings').open)$('settings').close();
+  if($('settings').open)closeSettings();
   $('modal').showModal();
   update();
   return true;
@@ -113,7 +132,25 @@ function clock(){
   $('timer').textContent=timeText(isTrial()?Math.max(0,limitMs()-elapsed()):elapsed());
   requestAnimationFrame(clock);
 }
+function applyAppearance({dark,background}){
+  const page=document.documentElement;
+  if(!page)return;
+  page.classList.toggle('dark',dark);
+  page.dataset.background=background;
+  document.querySelector('meta[name="theme-color"]').content=dark?'#101815':'#f5f6f0';
+}
+function selectedAppearance(){
+  return {dark:$('dark').checked,background:$('background').value};
+}
+applyAppearance(preferences);
+$('dark').onchange=$('background').onchange=()=>applyAppearance(selectedAppearance());
+$('settings').onclose=()=>{if(!$('settings').open)resumeGame()};
+$('settings').oncancel=event=>{event.preventDefault();closeSettings()};
 function openSettings(){
+  if(expireRound()||settingsOpened!==null)return;
+  settingsOpened=performance.now();
+  $('dark').checked=preferences.dark;
+  $('background').value=preferences.background;
   $('shuffleLimit').value=preferences.shuffleLimit;
   $('exitSpeed').value=preferences.speed;
   $('mode').value=preferences.mode;
@@ -128,7 +165,7 @@ function toggleLimit(){
 }
 $('gear').onclick=openSettings;
 $('mode').onchange=toggleLimit;
-$('cancelSettings').onclick=()=>$('settings').close();
+$('cancelSettings').onclick=closeSettings;
 $('settingsForm').onsubmit=event=>{
   event.preventDefault();
   const mode=$('mode').value;
@@ -136,9 +173,9 @@ $('settingsForm').onsubmit=event=>{
   const reset=mode!==preferences.mode||minutes!==preferences.minutes;
   preferences.shuffleLimit=Number($('shuffleLimit').value);
   shuffles=Math.max(0,preferences.shuffleLimit-usedShuffles);
-  Object.assign(preferences,{speed:Number($('exitSpeed').value),mode,minutes});
+  Object.assign(preferences,selectedAppearance(),{speed:Number($('exitSpeed').value),mode,minutes});
   try{localStorage.setItem(settingsKey,JSON.stringify(preferences))}catch{}
-  $('settings').close();
+  closeSettings();
   if(reset)resetRound();else update();
 };
 function bestKey(){return 'arrow-drift-random-race-hard-8x8x16-v3'+(isTrial()?'-trial-'+preferences.minutes:'')}
@@ -255,7 +292,7 @@ function release(b){
   const back=out+300;
   const move={block:b,exiting,distance:exiting?30:gap,out,back,
     duration:exiting?preferences.speed*3:out+back,
-    last:performance.now(),elapsed:0,start:0,offset:0,leaders:[],waitFor:new Set()};
+    last:gameNow(),elapsed:0,start:0,offset:0,leaders:[],waitFor:new Set()};
   for(const other of moves.values()){
     if(!intersects(corridor(move),corridor(other)))continue;
     if(other.exiting && other.block.d===b.d && exiting)move.leaders.push(other);
@@ -301,7 +338,7 @@ function finishPointer(e,cancelled=false){const p=pointers.get(e.pointerId);if(!
 canvas.addEventListener('pointerup',e=>finishPointer(e));canvas.addEventListener('pointercancel',e=>finishPointer(e,true));canvas.addEventListener('lostpointercapture',e=>finishPointer(e,true));canvas.addEventListener('pointerleave',()=>{hoverId=null;requestPaint()});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();beginRun();zoom=Math.min(3,Math.max(.65,zoom-e.deltaY*.001));requestPaint()},{passive:false});canvas.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();beginRun();if(e.key==='ArrowLeft')turnStack('horizontal',-.18);if(e.key==='ArrowRight')turnStack('horizontal',.18);if(e.key==='ArrowUp')turnStack('vertical',.18);if(e.key==='ArrowDown')turnStack('vertical',-.18);requestPaint()}});
 $('restart').onclick=()=>{
-  $('settings').close();
+  closeSettings();
   restart();
 };
 $('release').onclick=()=>release(blocks.find(b=>b.id===Number($('cubeSelect').value)));$('cubeSelect').onchange=()=>{beginRun();selectedId=Number($('cubeSelect').value);requestPaint()};$('modal').addEventListener('cancel',e=>e.preventDefault());new ResizeObserver(resize).observe(canvas);start();resize();clock();
