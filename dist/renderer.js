@@ -3,7 +3,7 @@
 'use strict';
 const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s);
 function mesh(faces,camera){const base=[],detail=[];function vertex(out,p,rgb){const q=camera(p);out.push(q[0],q[1],q[2],rgb[0]/255,rgb[1]/255,rgb[2]/255)}function tri(out,a,b,c,rgb){vertex(out,a,rgb);vertex(out,b,rgb);vertex(out,c,rgb)}
-for(const f of faces){const {c,u,v,normal}=f,hu=f.hu,hv=f.hv,color=f.rgb,corner=(x,y,lift=0)=>add(add(c,mul(normal,lift)),add(mul(u,x),mul(v,y))),quad=(out,x0,y0,x1,y1,rgb,lift=0)=>{const a=corner(x0,y0,lift),b=corner(x1,y0,lift),d=corner(x0,y1,lift),e=corner(x1,y1,lift);tri(out,a,b,d,rgb);tri(out,d,b,e,rgb)};
+for(const f of faces){const {c,u,v,normal,size=1}=f,hu=f.hu,hv=f.hv,color=f.rgb,corner=(x,y,lift=0)=>add(add(c,mul(normal,lift*size)),add(mul(u,x*size),mul(v,y*size))),quad=(out,x0,y0,x1,y1,rgb,lift=0)=>{const a=corner(x0,y0,lift),b=corner(x1,y0,lift),d=corner(x0,y1,lift),e=corner(x1,y1,lift);tri(out,a,b,d,rgb);tri(out,d,b,e,rgb)};
 quad(base,-hu,-hv,hu,hv,color);
 if(f.exposed===false)continue;
 const edge=color.map(x=>x*.78),line=(a,b,width,rgb)=>{const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(!length)return;const nx=-dy/length*width/2,ny=dx/length*width/2,p=[corner(a[0]+nx,a[1]+ny,.003),corner(b[0]+nx,b[1]+ny,.003),corner(b[0]-nx,b[1]-ny,.003),corner(a[0]-nx,a[1]-ny,.003)];tri(detail,p[0],p[1],p[2],rgb);tri(detail,p[0],p[2],p[3],rgb)};
