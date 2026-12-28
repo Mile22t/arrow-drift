@@ -9,7 +9,14 @@ if(f.exposed===false)continue;
 const edge=color.map(x=>x*.78),line=(a,b,width,rgb)=>{const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(!length)return;const nx=-dy/length*width/2,ny=dx/length*width/2,p=[corner(a[0]+nx,a[1]+ny,.003),corner(b[0]+nx,b[1]+ny,.003),corner(b[0]-nx,b[1]-ny,.003),corner(a[0]-nx,a[1]-ny,.003)];tri(detail,p[0],p[1],p[2],rgb);tri(detail,p[0],p[2],p[3],rgb)};
 quad(detail,-hu,-hv,hu,-hv+.012,edge,.002);quad(detail,-hu,hv-.012,hu,hv,edge,.002);quad(detail,-hu,-hv,-hu+.012,hv,edge,.002);quad(detail,hu-.012,-hv,hu,hv,edge,.002);
 const d=f.direction,parallel=d.reduce((s,x,i)=>s+x*normal[i],0),ink=[0,0,0];
-if(Math.abs(parallel)<.5){const x=d.reduce((s,n,i)=>s+n*u[i],0),y=d.reduce((s,n,i)=>s+n*v[i],0),nx=-y,ny=x;line([-.25*x,-.25*y],[.14*x,.14*y],.035,ink);tri(detail,corner(.27*x,.27*y,.003),corner(.05*x+.13*nx,.05*y+.13*ny,.003),corner(.05*x-.13*nx,.05*y-.13*ny,.003),ink)}
+if(Math.abs(parallel)<.5){
+  const dx=d.reduce((s,n,i)=>s+n*u[i],0);
+  const dy=d.reduce((s,n,i)=>s+n*v[i],0);
+  const angle=f.turn||0;
+  const x=dx*Math.cos(angle)-dy*Math.sin(angle);
+  const y=dx*Math.sin(angle)+dy*Math.cos(angle);
+  const nx=-y,ny=x;
+  line([-.25*x,-.25*y],[.14*x,.14*y],.035,ink);tri(detail,corner(.27*x,.27*y,.003),corner(.05*x+.13*nx,.05*y+.13*ny,.003),corner(.05*x-.13*nx,.05*y-.13*ny,.003),ink)}
 }return{base:new Float32Array(base),detail:new Float32Array(detail)}}
 class DepthRenderer {
 constructor(canvas){this.canvas=canvas;const gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:true,premultipliedAlpha:false});if(!gl)throw Error('This device could not initialize WebGL');this.gl=gl;

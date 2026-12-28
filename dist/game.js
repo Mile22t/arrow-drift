@@ -26,12 +26,30 @@ function project(p){const q=camera(p),distance=CAMERA_DISTANCE-q[2],s=cachedScal
 function uncamera(q){const m=viewMatrix();return[0,1,2].map(i=>q.reduce((sum,v,j)=>sum+v*m[j][i],0))}
 
 function exposedFace(b,f,map){if(moves.has(b.id))return true;const n=normals[f],axis=n.findIndex(v=>v!==0),other=[0,1,2].filter(i=>i!==axis),p=[...b.p];p[axis]+=n[axis]>0?b.s[axis]:-1;for(let a=0;a<b.s[other[0]];a++)for(let c=0;c<b.s[other[1]];c++){p[other[0]]=b.p[other[0]]+a;p[other[1]]=b.p[other[1]]+c;if(!map.has(p.join(',')))return true}return false}
-function paint(){frame=0;cachedScale=computeScale();advanceMoves(performance.now());const map=Puzzle3D.occupancy(blocks.filter(b=>!moves.has(b.id)));faces=[];
+let shuffleAnimation=null;
+function applyShuffle(next){
+  const changed=new Set(next.filter((b,i)=>b.d!==blocks[i].d).map(b=>b.id));
+  blocks=next;
+  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  shuffleAnimation=reduced?null:{changed,start:performance.now()};
+  requestPaint();
+}
+function arrowAngle(block,now){
+  if(!shuffleAnimation?.changed.has(block.id)||moves.has(block.id))return 0;
+  const delay=block.p[2]*8;
+  const t=Math.max(0,Math.min(1,(now-shuffleAnimation.start-delay)/320));
+  return Math.PI*(1-t*t*(3-2*t));
+}
+function paint(){frame=0;cachedScale=computeScale();advanceMoves(performance.now());
+const now=performance.now();
+if(shuffleAnimation && now-shuffleAnimation.start>=440)shuffleAnimation=null;
+const map=Puzzle3D.occupancy(blocks.filter(b=>!moves.has(b.id)));faces=[];
 for(const b of visibleBlocks()){
+  const turn=arrowAngle(b,now);
   const center=position(b).map((v,i)=>v+(b.s[i]-1)/2-(dims[i]-1)/2);
-  for(let f=0;f<6;f++){const normal=normals[f],trans=camera(normal),[u,v]=bases[f],c=add(center,normal.map((v,i)=>v*(b.s[i]/2-.035))),q=camera(c);if(dot(trans,[-q[0],-q[1],CAMERA_DISTANCE-q[2]])<=.001)continue;let rgb=[255,255,255];if(b.id===hintId)rgb=[255,220,110];if(b.id===hoverId)rgb=rgb.map(v=>Math.min(255,v+15));const shade=.68+.32*Math.max(0,dot(trans,[-.28,.42,.86]));faces.push({b,c,u,v,normal,hu:u.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),hv:v.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),rgb:rgb.map(x=>x*shade),direction:DIR[b.d],exposed:exposedFace(b,f,map)})}}
+  for(let f=0;f<6;f++){const normal=normals[f],trans=camera(normal),[u,v]=bases[f],c=add(center,normal.map((v,i)=>v*(b.s[i]/2-.035))),q=camera(c);if(dot(trans,[-q[0],-q[1],CAMERA_DISTANCE-q[2]])<=.001)continue;let rgb=[255,255,255];if(b.id===hintId)rgb=[255,220,110];if(b.id===hoverId)rgb=rgb.map(v=>Math.min(255,v+15));const shade=.68+.32*Math.max(0,dot(trans,[-.28,.42,.86]));faces.push({b,c,u,v,normal,hu:u.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),hv:v.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),rgb:rgb.map(x=>x*shade),turn,direction:DIR[b.d],exposed:exposedFace(b,f,map)})}}
 if(renderer)renderer.render(faces,{camera,width,height,panX,panY,focal:cachedScale*CAMERA_DISTANCE,distance:CAMERA_DISTANCE});
-if(moves.size)requestPaint();
+if(moves.size||shuffleAnimation)requestPaint();
 }
 function requestPaint(){if(!frame)frame=requestAnimationFrame(paint)}
 function resize(){const r=canvas.getBoundingClientRect();width=r.width;height=r.height;const dpr=Math.min(2,window.devicePixelRatio||1);if(renderer)renderer.resize(width,height,dpr);requestPaint()}
@@ -103,7 +121,7 @@ function readBest(){try{const v=Number(localStorage.getItem(bestKey()));best=Num
 function update(){ $('level').textContent=isTrial()?'Countdown time trial':'Hard time trial';$('dimension').textContent=noticeActive?'Auto-shuffled · No moves left':'8 × 8 × 16 GRID';$('remaining').textContent=blocks.length+' PIECES LEFT';$('progress').style.width=(100*(total-blocks.length)/total)+'%';$('shuffle').textContent='⤨ Shuffle · '+shuffles+'/'+preferences.shuffleLimit;$('shuffle').disabled=shuffles===0||locked||moves.size>0;$('hint').textContent='✧ Hint · '+hints+'/3';$('hint').disabled=hints===0||locked||moves.size>0;const selected=$('cubeSelect').value;$('cubeSelect').textContent='';for(const b of blocks){const o=document.createElement('option');o.value=b.id;o.textContent=b.p.map(v=>v+1).join(', ')+' · '+b.s.join('×')+' → '+names[b.d];$('cubeSelect').append(o)}if(blocks.some(b=>String(b.id)===selected))$('cubeSelect').value=selected;$('release').disabled=!blocks.length;}
 function start(){restart()}
 function restart(){const puzzle=generate(randomSeed());dims=puzzle.dimensions;initial=flipArrows(puzzle.blocks,randomSeed(),.12);total=initial.length;resetRound()}
-function resetRound(){noticeActive=false;blocks=initial.map(b=>({...b,p:[...b.p],s:[...b.s]}));usedShuffles=0;shuffles=preferences.shuffleLimit;hints=3;startedAt=null;finishedMs=null;moves.clear();hintId=null;locked=false;$('startTimer').disabled=false;$('startTimer').textContent='Start timer';readBest();update();$('status').textContent='';requestPaint()}
+function resetRound(){shuffleAnimation=null;noticeActive=false;blocks=initial.map(b=>({...b,p:[...b.p],s:[...b.s]}));usedShuffles=0;shuffles=preferences.shuffleLimit;hints=3;startedAt=null;finishedMs=null;moves.clear();hintId=null;locked=false;$('startTimer').disabled=false;$('startTimer').textContent='Start timer';readBest();update();$('status').textContent='';requestPaint()}
 function blockedOffset(move,now){
   const elapsed=Math.max(0,now-move.start);
   if(elapsed<move.out)return move.distance*elapsed/move.out;
@@ -187,7 +205,7 @@ function advanceMoves(now){
       else{
         const map=Puzzle3D.occupancy(blocks);
         if(!blocks.some(b=>Puzzle3D.canExitMap(b,map))){
-          blocks=flipArrows(blocks,randomSeed());
+          applyShuffle(flipArrows(blocks,randomSeed()));
           hintId=null;
           $('status').textContent='No moves left. Arrows reshuffled.';
           noticeActive=true;
@@ -232,7 +250,7 @@ $('shuffle').onclick=()=>{
   const next=flipArrows(blocks,randomSeed(),.65);
   if(!next.some((b,i)=>b.d!==blocks[i].d))return;
   beginRun();
-  blocks=next;
+  applyShuffle(next);
   usedShuffles++;
   shuffles--;
   hintId=null;
