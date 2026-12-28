@@ -4,7 +4,6 @@ const $=id=>document.getElementById(id),canvas=$('canvas'),renderer=typeof Depth
 const CAMERA_DISTANCE=48;
 function randomSeed(){const data=new Uint32Array(1);crypto.getRandomValues(data);return data[0]}
 let blocks=[],initial=[],dims=[8,8,16],total=1024,shuffles=5,hints=3,startedAt=null,finishedMs=null,best=null,yaw=-.6,pitch=-1.2,zoom=1,panX=0,panY=0,width=600,height=600,faces=[],flight=null,flash=null,hintId=null,hoverId=null,locked=false,frame=0;
-const colors=[[203,221,177],[203,221,177],[239,206,158],[239,206,158],[174,211,210],[174,211,210]];
 const normals=DIR;
 const bases=[[[0,0,1],[0,1,0]],[[0,0,1],[0,1,0]],[[1,0,0],[0,0,1]],[[1,0,0],[0,0,1]],[[1,0,0],[0,1,0]],[[1,0,0],[0,1,0]]];
 const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
@@ -21,9 +20,9 @@ function uncamera(q){const m=viewMatrix();return[0,1,2].map(i=>q.reduce((sum,v,j
 
 function exposedFace(b,f,map){if(flight&&b.id===flight.block.id)return true;const n=normals[f],axis=n.findIndex(v=>v!==0),other=[0,1,2].filter(i=>i!==axis),p=[...b.p];p[axis]+=n[axis]>0?b.s[axis]:-1;for(let a=0;a<b.s[other[0]];a++)for(let c=0;c<b.s[other[1]];c++){p[other[0]]=b.p[other[0]]+a;p[other[1]]=b.p[other[1]]+c;if(!map.has(p.join(',')))return true}return false}
 function paint(){frame=0;cachedScale=computeScale();const now=performance.now(),map=Puzzle3D.occupancy(blocks);faces=[];
-for(const b of blocks.concat(flight?[flight.block]:[])){let center=b.p.map((v,i)=>v+(b.s[i]-1)/2-(dims[i]-1)/2);if(flight&&b.id===flight.block.id){const t=Math.min(1,(now-flight.start)/150);center=add(center,mul(DIR[b.d],t*t*30))}if(flash&&flash.id===b.id&&now-flash.start<380)center=add(center,mul(DIR[b.d],Math.sin((now-flash.start)/380*Math.PI*4)*.09));for(let f=0;f<6;f++){const normal=normals[f],trans=camera(normal),[u,v]=bases[f],c=add(center,normal.map((v,i)=>v*(b.s[i]/2-.035))),q=camera(c);if(dot(trans,[-q[0],-q[1],CAMERA_DISTANCE-q[2]])<=.001)continue;let rgb=colors[b.d];if(b.id===hintId)rgb=[255,220,110];if(b.id===hoverId)rgb=rgb.map(v=>Math.min(255,v+15));if(flash&&b.id===flash.id&&now-flash.start<380)rgb=[238,141,112];const shade=.68+.32*Math.max(0,dot(normal,[-.25,.85,.46]));faces.push({b,c,u,v,normal,hu:u.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),hv:v.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),rgb:rgb.map(x=>x*shade),direction:DIR[b.d],exposed:exposedFace(b,f,map)})}}
+for(const b of blocks.concat(flight?[flight.block]:[])){let center=b.p.map((v,i)=>v+(b.s[i]-1)/2-(dims[i]-1)/2);if(flight&&b.id===flight.block.id){const t=Math.min(1,(now-flight.start)/flight.duration);center=add(center,mul(DIR[b.d],t*t*30))}if(flash&&flash.id===b.id&&now-flash.start<380)center=add(center,mul(DIR[b.d],Math.sin((now-flash.start)/380*Math.PI*4)*.09));for(let f=0;f<6;f++){const normal=normals[f],trans=camera(normal),[u,v]=bases[f],c=add(center,normal.map((v,i)=>v*(b.s[i]/2-.035))),q=camera(c);if(dot(trans,[-q[0],-q[1],CAMERA_DISTANCE-q[2]])<=.001)continue;let rgb=[255,255,255];if(b.id===hintId)rgb=[255,220,110];if(b.id===hoverId)rgb=rgb.map(v=>Math.min(255,v+15));if(flash&&b.id===flash.id&&now-flash.start<380)rgb=[238,141,112];const shade=.68+.32*Math.max(0,dot(normal,[-.25,.85,.46]));faces.push({b,c,u,v,normal,hu:u.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),hv:v.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),rgb:rgb.map(x=>x*shade),direction:DIR[b.d],exposed:exposedFace(b,f,map)})}}
 if(renderer)renderer.render(faces,{camera,width,height,panX,panY,focal:cachedScale*CAMERA_DISTANCE,distance:CAMERA_DISTANCE});
-if(flight||flash&&now-flash.start<380)requestPaint();if(flight&&now-flight.start>=150){flight=null;if(!blocks.length)finish();update();requestPaint()}}
+if(flight||flash&&now-flash.start<380)requestPaint();if(flight&&now-flight.start>=flight.duration){flight=null;if(!blocks.length&&!locked)finish();update();requestPaint()}}
 function requestPaint(){if(!frame)frame=requestAnimationFrame(paint)}
 function resize(){const r=canvas.getBoundingClientRect();width=r.width;height=r.height;const dpr=Math.min(2,window.devicePixelRatio||1);if(renderer)renderer.resize(width,height,dpr);requestPaint()}
 function hit(x,y){const focal=cachedScale*CAMERA_DISTANCE,origin=uncamera([0,0,CAMERA_DISTANCE]),direction=uncamera([(x-width/2-panX)/focal,-(y-height*.49-panY)/focal,-1]);let closest=Infinity,found=null;for(const b of blocks){let enter=0,exit=Infinity;for(let i=0;i<3;i++){const low=b.p[i]-dims[i]/2+.035,high=low+b.s[i]-.07;if(Math.abs(direction[i])<1e-9){if(origin[i]<low||origin[i]>high){enter=Infinity;break}}else{let t0=(low-origin[i])/direction[i],t1=(high-origin[i])/direction[i];if(t0>t1)[t0,t1]=[t1,t0];enter=Math.max(enter,t0);exit=Math.min(exit,t1)}}if(enter<=exit&&exit>0&&enter<closest){closest=enter;found=b}}return found}
@@ -31,14 +30,67 @@ function hit(x,y){const focal=cachedScale*CAMERA_DISTANCE,origin=uncamera([0,0,C
 function timeText(ms){const tenth=Math.floor(ms/100),seconds=Math.floor(tenth/10);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')+'.'+tenth%10}
 function elapsed(){return finishedMs??(startedAt===null?0:performance.now()-startedAt)}
 function beginRun(){if(!locked&&startedAt===null){startedAt=performance.now();$('startTimer').textContent='Run in progress';$('startTimer').disabled=true}}
-function clock(){ $('timer').textContent=timeText(elapsed());requestAnimationFrame(clock)}
-function bestKey(){return 'arrow-drift-random-race-hard-8x8x16-v3'}
+const preferences={speed:150,mode:'race',minutes:15};
+const settingsKey='arrow-drift-settings';
+try{
+  const saved=JSON.parse(localStorage.getItem(settingsKey));
+  if([75,150,300].includes(saved?.speed))preferences.speed=saved.speed;
+  if(saved?.mode==='trial')preferences.mode='trial';
+  if(Number.isInteger(saved?.minutes)&&saved.minutes>=1&&saved.minutes<=120)preferences.minutes=saved.minutes;
+}catch{}
+const isTrial=()=>preferences.mode==='trial';
+const limitMs=()=>preferences.minutes*60000;
+function expireRound(){
+  if(!isTrial()||locked||finishedMs!==null||elapsed()<limitMs())return false;
+  finishedMs=limitMs();
+  locked=true;
+  $('resultLabel').textContent='TIME TRIAL';
+  $('result').textContent='Time’s up';
+  $('resultText').textContent=blocks.length+' pieces left.';
+  $('continue').textContent='Try a new puzzle';
+  $('continue').onclick=()=>{$('modal').close();restart()};
+  if($('settings').open)$('settings').close();
+  $('modal').showModal();
+  update();
+  return true;
+}
+function clock(){
+  expireRound();
+  $('timer').textContent=timeText(isTrial()?Math.max(0,limitMs()-elapsed()):elapsed());
+  requestAnimationFrame(clock);
+}
+function openSettings(){
+  $('exitSpeed').value=preferences.speed;
+  $('mode').value=preferences.mode;
+  $('limit').value=preferences.minutes;
+  toggleLimit();
+  $('settings').showModal();
+}
+function toggleLimit(){
+  const countdown=$('mode').value==='trial';
+  $('limitRow').hidden=!countdown;
+  $('limit').disabled=!countdown;
+}
+$('gear').onclick=openSettings;
+$('mode').onchange=toggleLimit;
+$('cancelSettings').onclick=()=>$('settings').close();
+$('settingsForm').onsubmit=event=>{
+  event.preventDefault();
+  const mode=$('mode').value;
+  const minutes=mode==='trial'?Number($('limit').value):preferences.minutes;
+  const reset=mode!==preferences.mode||minutes!==preferences.minutes;
+  Object.assign(preferences,{speed:Number($('exitSpeed').value),mode,minutes});
+  try{localStorage.setItem(settingsKey,JSON.stringify(preferences))}catch{}
+  $('settings').close();
+  if(reset)resetRound();
+};
+function bestKey(){return 'arrow-drift-random-race-hard-8x8x16-v3'+(isTrial()?'-trial-'+preferences.minutes:'')}
 function readBest(){try{const v=Number(localStorage.getItem(bestKey()));best=Number.isFinite(v)&&v>0?v:null}catch{best=null}$('best').textContent=best===null?'—':timeText(best)}
-function update(){ $('level').textContent='Hard time trial';$('dimension').textContent='8 × 8 × 16 GRID';$('remaining').textContent=blocks.length+' PIECES LEFT';$('progress').style.width=(100*(total-blocks.length)/total)+'%';$('shuffle').textContent='⤨ Shuffle · '+shuffles+'/5';$('shuffle').disabled=shuffles===0||locked||!!flight;$('hint').textContent='✧ Hint · '+hints+'/3';$('hint').disabled=hints===0||locked||!!flight;const selected=$('cubeSelect').value;$('cubeSelect').textContent='';for(const b of blocks){const o=document.createElement('option');o.value=b.id;o.textContent=b.p.map(v=>v+1).join(', ')+' · '+b.s.join('×')+' → '+names[b.d];$('cubeSelect').append(o)}if(blocks.some(b=>String(b.id)===selected))$('cubeSelect').value=selected;$('release').disabled=!blocks.length;}
+function update(){ $('level').textContent=isTrial()?'Countdown time trial':'Hard time trial';$('dimension').textContent='8 × 8 × 16 GRID';$('remaining').textContent=blocks.length+' PIECES LEFT';$('progress').style.width=(100*(total-blocks.length)/total)+'%';$('shuffle').textContent='⤨ Shuffle · '+shuffles+'/5';$('shuffle').disabled=shuffles===0||locked||!!flight;$('hint').textContent='✧ Hint · '+hints+'/3';$('hint').disabled=hints===0||locked||!!flight;const selected=$('cubeSelect').value;$('cubeSelect').textContent='';for(const b of blocks){const o=document.createElement('option');o.value=b.id;o.textContent=b.p.map(v=>v+1).join(', ')+' · '+b.s.join('×')+' → '+names[b.d];$('cubeSelect').append(o)}if(blocks.some(b=>String(b.id)===selected))$('cubeSelect').value=selected;$('release').disabled=!blocks.length;}
 function start(){restart()}
 function restart(){const puzzle=generate(randomSeed());dims=puzzle.dimensions;initial=puzzle.blocks;total=initial.length;resetRound()}
 function resetRound(){blocks=initial.map(b=>({...b,p:[...b.p],s:[...b.s]}));shuffles=5;hints=3;startedAt=null;finishedMs=null;flight=null;flash=null;hintId=null;locked=false;$('startTimer').disabled=false;$('startTimer').textContent='Start timer';readBest();update();$('status').textContent='';requestPaint()}
-function release(b){if(locked||flight||!b||!blocks.some(c=>c.id===b.id))return;beginRun();hintId=null;if(!canExit(b,blocks)){flash={id:b.id,start:performance.now()};$('status').textContent='Blocked';requestPaint();return}blocks=blocks.filter(c=>c.id!==b.id);flight={block:b,start:performance.now()};if(!blocks.length)finishedMs=elapsed();$('status').textContent='';update();requestPaint()}
+function release(b){if(expireRound()||locked||flight||!b||!blocks.some(c=>c.id===b.id))return;beginRun();hintId=null;if(!canExit(b,blocks)){flash={id:b.id,start:performance.now()};$('status').textContent='Blocked';requestPaint();return}blocks=blocks.filter(c=>c.id!==b.id);flight={block:b,start:performance.now(),duration:preferences.speed};if(!blocks.length)finishedMs=elapsed();$('status').textContent='';update();requestPaint()}
 function finish(){locked=true;if(finishedMs===null)finishedMs=elapsed();const record=best===null||finishedMs<best;if(record){best=finishedMs;try{localStorage.setItem(bestKey(),String(best))}catch{}}readBest();$('resultLabel').textContent=record?'NEW PERSONAL BEST':'CHALLENGE COMPLETE';$('result').textContent=timeText(finishedMs);$('resultText').textContent='All '+total+' pieces cleared. '+(5-shuffles)+' of 5 shuffles used. Personal best: '+timeText(best??finishedMs)+'.';$('continue').textContent='Race a new random puzzle';$('continue').onclick=()=>{$('modal').close();restart()};$('modal').showModal();update()}
 $('shuffle').onclick=()=>{if(locked||flight||shuffles<=0)return;beginRun();blocks=shuffleDirections(blocks,Math.floor(Math.random()*4294967296));shuffles--;hintId=null;flash=null;update();$('status').textContent='Shuffled';requestPaint()};
 $('startTimer').onclick=beginRun;
