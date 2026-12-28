@@ -31,3 +31,22 @@ run('paint()');
 assert.equal(run('moves.size'),0);
 assert.equal(run('position(blocks[0])[0]'),2);
 console.log('PASS: temporary gap, two simultaneous exits and safe return');
+
+for(let direction=0;direction<6;direction++){
+  run('resetRound()');
+  const step=P.directions[direction];
+  const row=[0,1,2].map(id=>({
+    id,d:direction,s:[1,1,1],p:step.map(v=>4-id*v)
+  }));
+  context.row=row;
+  run('blocks=row.slice()');
+  for(const piece of row){
+    run('release(blocks[0])');
+    now+=35;
+    run('advanceMoves(performance.now())');
+  }
+  assert.equal(run('blocks.length'),0,'Every follower should exit immediately');
+  assert.equal(run('moves.size'),3);
+  assert.ok(run('moves.get(2).offset>0 && moves.get(2).offset<moves.get(1).offset'));
+}
+console.log('PASS: three rapid consecutive exits in all six directions');

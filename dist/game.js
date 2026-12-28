@@ -35,7 +35,7 @@ if(moves.size)requestPaint();
 }
 function requestPaint(){if(!frame)frame=requestAnimationFrame(paint)}
 function resize(){const r=canvas.getBoundingClientRect();width=r.width;height=r.height;const dpr=Math.min(2,window.devicePixelRatio||1);if(renderer)renderer.resize(width,height,dpr);requestPaint()}
-function hit(x,y){const focal=cachedScale*CAMERA_DISTANCE,origin=uncamera([0,0,CAMERA_DISTANCE]),direction=uncamera([(x-width/2-panX)/focal,-(y-height*.49-panY)/focal,-1]);let closest=Infinity,found=null;for(const b of visibleBlocks()){const pos=position(b);let enter=0,exit=Infinity;for(let i=0;i<3;i++){const low=pos[i]-dims[i]/2+.035,high=low+b.s[i]-.07;if(Math.abs(direction[i])<1e-9){if(origin[i]<low||origin[i]>high){enter=Infinity;break}}else{let t0=(low-origin[i])/direction[i],t1=(high-origin[i])/direction[i];if(t0>t1)[t0,t1]=[t1,t0];enter=Math.max(enter,t0);exit=Math.min(exit,t1)}}if(enter<=exit&&exit>0&&enter<closest){closest=enter;found=b}}return found}
+function hit(x,y){const focal=cachedScale*CAMERA_DISTANCE,origin=uncamera([0,0,CAMERA_DISTANCE]),direction=uncamera([(x-width/2-panX)/focal,-(y-height*.49-panY)/focal,-1]);let closest=Infinity,found=null;for(const b of blocks){const pos=position(b);let enter=0,exit=Infinity;for(let i=0;i<3;i++){const low=pos[i]-dims[i]/2+.035,high=low+b.s[i]-.07;if(Math.abs(direction[i])<1e-9){if(origin[i]<low||origin[i]>high){enter=Infinity;break}}else{let t0=(low-origin[i])/direction[i],t1=(high-origin[i])/direction[i];if(t0>t1)[t0,t1]=[t1,t0];enter=Math.max(enter,t0);exit=Math.min(exit,t1)}}if(enter<=exit&&exit>0&&enter<closest){closest=enter;found=b}}return found}
 
 function timeText(ms){const tenth=Math.floor(ms/100),seconds=Math.floor(tenth/10);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')+'.'+tenth%10}
 function elapsed(){return finishedMs??(startedAt===null?0:performance.now()-startedAt)}
@@ -125,6 +125,8 @@ function clearance(block){
   let nearest=Infinity;
   for(const other of visibleBlocks()){
     if(other.id===block.id)continue;
+    // A departing leader opens its lane immediately. Returning pieces still block it.
+    if(other.d===block.d && moves.get(other.id)?.exiting)continue;
     const p=position(other);
     const overlaps=block.p.every((v,i)=>i===axis||
       (v+.07<p[i]+other.s[i] && p[i]+.07<v+block.s[i]));
@@ -161,6 +163,12 @@ function advanceMoves(now){
       move.waitFor.clear();
       move.elapsed+=delta;
     }
+    // Leaders update first. Keep the original spacing even if the speed changes.
+    for(const leader of move.leaders){
+      if(moves.get(leader.block.id)===leader){
+        move.elapsed=Math.min(move.elapsed,move.duration*leader.elapsed/leader.duration);
+      }
+    }
     const t=Math.min(1,move.elapsed/move.duration);
     move.offset=move.exiting?move.distance*t*t:blockedOffset(move,move.elapsed);
     if(t>=1){
@@ -183,10 +191,11 @@ function release(b){
   const back=out+300;
   const move={block:b,exiting,distance:exiting?30:gap,out,back,
     duration:exiting?preferences.speed*3:out+back,
-    last:performance.now(),elapsed:0,start:0,offset:0,waitFor:new Set()};
+    last:performance.now(),elapsed:0,start:0,offset:0,leaders:[],waitFor:new Set()};
   for(const other of moves.values()){
     if(!intersects(corridor(move),corridor(other)))continue;
-    if(other.exiting)move.waitFor.add(other);
+    if(other.exiting && other.block.d===b.d && exiting)move.leaders.push(other);
+    else if(other.exiting)move.waitFor.add(other);
     else other.waitFor.add(move);
   }
   moves.set(b.id,move);
