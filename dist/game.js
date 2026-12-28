@@ -89,7 +89,7 @@ const map=Puzzle3D.occupancy(blocks.filter(b=>!moves.has(b.id)));faces=[];
 for(const b of visibleBlocks()){
   const turn=arrowAngle(b,now);
   const center=mul(position(b).map((v,i)=>v+(b.s[i]-1)/2-(dims[i]-1)/2),pose.spread);
-  for(let f=0;f<6;f++){const normal=normals[f],trans=camera(normal),[u,v]=bases[f],c=add(center,normal.map((v,i)=>v*((b.s[i]/2-.035)*pose.size))),q=camera(c);if(dot(trans,[-q[0],-q[1],CAMERA_DISTANCE-q[2]])<=.001)continue;let rgb=[255,255,255];if(b.id===selectedId)rgb=[255,220,110];if(b.id===hoverId)rgb=rgb.map(v=>Math.min(255,v+15));const shade=.57+.43*Math.max(0,dot(trans,[-.28,.42,.86]));faces.push({size:pose.size,b,c,u,v,normal,hu:u.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),hv:v.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),rgb:rgb.map(x=>x*shade),turn,direction:DIR[b.d],exposed:!!shuffleAnimation||exposedFace(b,f,map)})}}
+  for(let f=0;f<6;f++){const normal=normals[f],trans=camera(normal),[u,v]=bases[f],c=add(center,normal.map((v,i)=>v*((b.s[i]/2-.035)*pose.size))),q=camera(c);if(dot(trans,[-q[0],-q[1],CAMERA_DISTANCE-q[2]])<=.001)continue;let rgb=[255,255,255];if(b.id===selectedId)rgb=[255,220,110];if(b.id===hoverId)rgb=rgb.map(v=>Math.min(255,v+15));const shade=1-shadowStrength*(1-Math.max(0,dot(trans,[-.28,.42,.86])));faces.push({size:pose.size,b,c,u,v,normal,hu:u.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),hv:v.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),rgb:rgb.map(x=>x*shade),turn,direction:DIR[b.d],exposed:!!shuffleAnimation||exposedFace(b,f,map)})}}
 if(renderer)renderer.render(faces,{camera,width,height,panX,panY,focal:cachedScale*CAMERA_DISTANCE,distance:CAMERA_DISTANCE});
 if(settingsOpened===null&&(moves.size||shuffleAnimation))requestPaint();
 }
@@ -100,10 +100,12 @@ function hit(x,y){const focal=cachedScale*CAMERA_DISTANCE,origin=uncamera([0,0,C
 function timeText(ms){const tenth=Math.floor(ms/100),seconds=Math.floor(tenth/10);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')+'.'+tenth%10}
 function elapsed(){return finishedMs??(startedAt===null?0:(shuffleAnimation?.start??gameNow())-startedAt)}
 function beginRun(){if(!locked&&startedAt===null){startedAt=gameNow();$('startTimer').textContent='Run in progress';$('startTimer').disabled=true}}
-const preferences={speed:150,mode:'race',minutes:15,dark:false,background:"sage",shuffleLimit:5};
+let shadowStrength=.32;
+const preferences={shadow:32,speed:150,mode:'race',minutes:15,dark:false,background:"sage",shuffleLimit:5};
 const settingsKey='arrow-drift-settings';
 try{
   const saved=JSON.parse(localStorage.getItem(settingsKey));
+  if(Number.isInteger(saved?.shadow)&&saved.shadow>=0&&saved.shadow<=60)preferences.shadow=saved.shadow;
   preferences.dark=saved?.dark===true;
   if(Array.from($('background').options||[]).some(option=>option.value===saved?.background))preferences.background=saved.background;
   if(Number.isInteger(saved?.shuffleLimit)&&saved.shuffleLimit>=0&&saved.shuffleLimit<=99)preferences.shuffleLimit=saved.shuffleLimit;
@@ -132,23 +134,28 @@ function clock(){
   $('timer').textContent=timeText(isTrial()?Math.max(0,limitMs()-elapsed()):elapsed());
   requestAnimationFrame(clock);
 }
-function applyAppearance({dark,background}){
+function applyAppearance({dark,background,shadow}){
+  shadowStrength=shadow/100;
+  $('shadowValue').textContent=shadow+'%';
   const page=document.documentElement;
   if(!page)return;
   page.classList.toggle('dark',dark);
   page.dataset.background=background;
+  page.style.setProperty('--shadow',shadowStrength);
+  requestPaint();
   document.querySelector('meta[name="theme-color"]').content=dark?'#101815':'#f5f6f0';
 }
 function selectedAppearance(){
-  return {dark:$('dark').checked,background:$('background').value};
+  return {shadow:Number($('shadow').value),dark:$('dark').checked,background:$('background').value};
 }
 applyAppearance(preferences);
-$('dark').onchange=$('background').onchange=()=>applyAppearance(selectedAppearance());
+$('shadow').oninput=$('dark').onchange=$('background').onchange=()=>applyAppearance(selectedAppearance());
 $('settings').onclose=()=>{if(!$('settings').open)resumeGame()};
 $('settings').oncancel=event=>{event.preventDefault();closeSettings()};
 function openSettings(){
   if(expireRound()||settingsOpened!==null)return;
   settingsOpened=performance.now();
+  $('shadow').value=preferences.shadow;
   $('dark').checked=preferences.dark;
   $('background').value=preferences.background;
   $('shuffleLimit').value=preferences.shuffleLimit;
