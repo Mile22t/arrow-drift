@@ -1,9 +1,9 @@
 'use strict';
-const {directions:DIR,names,canExit,generate,flipArrows}=Puzzle3D;
+const {directions:DIR,names,generate,flipArrows}=Puzzle3D;
 const $=id=>document.getElementById(id),canvas=$('canvas'),renderer=typeof DepthRenderer==='function'?new DepthRenderer(canvas):null;
 const CAMERA_DISTANCE=48;
 function randomSeed(){const data=new Uint32Array(1);crypto.getRandomValues(data);return data[0]}
-let blocks=[],initial=[],dims=[8,8,16],total=1024,shuffles=5,usedShuffles=0,hints=3,startedAt=null,finishedMs=null,best=null,yaw=-.6,pitch=-1.2,zoom=1,panX=0,panY=0,width=600,height=600,faces=[],hintId=null,hoverId=null,locked=false,frame=0;
+let blocks=[],initial=[],dims=[8,8,16],total=1024,shuffles=5,usedShuffles=0,startedAt=null,finishedMs=null,best=null,yaw=-.6,pitch=-1.2,zoom=1,panX=0,panY=0,width=600,height=600,faces=[],selectedId=null,hoverId=null,locked=false,frame=0;
 const normals=DIR;
 const bases=[[[0,0,1],[0,1,0]],[[0,0,1],[0,1,0]],[[1,0,0],[0,0,1]],[[1,0,0],[0,0,1]],[[1,0,0],[0,1,0]],[[1,0,0],[0,1,0]]];
 const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
@@ -72,7 +72,7 @@ const map=Puzzle3D.occupancy(blocks.filter(b=>!moves.has(b.id)));faces=[];
 for(const b of visibleBlocks()){
   const turn=arrowAngle(b,now);
   const center=mul(position(b).map((v,i)=>v+(b.s[i]-1)/2-(dims[i]-1)/2),pose.spread);
-  for(let f=0;f<6;f++){const normal=normals[f],trans=camera(normal),[u,v]=bases[f],c=add(center,normal.map((v,i)=>v*((b.s[i]/2-.035)*pose.size))),q=camera(c);if(dot(trans,[-q[0],-q[1],CAMERA_DISTANCE-q[2]])<=.001)continue;let rgb=[255,255,255];if(b.id===hintId)rgb=[255,220,110];if(b.id===hoverId)rgb=rgb.map(v=>Math.min(255,v+15));const shade=.68+.32*Math.max(0,dot(trans,[-.28,.42,.86]));faces.push({size:pose.size,b,c,u,v,normal,hu:u.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),hv:v.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),rgb:rgb.map(x=>x*shade),turn,direction:DIR[b.d],exposed:!!shuffleAnimation||exposedFace(b,f,map)})}}
+  for(let f=0;f<6;f++){const normal=normals[f],trans=camera(normal),[u,v]=bases[f],c=add(center,normal.map((v,i)=>v*((b.s[i]/2-.035)*pose.size))),q=camera(c);if(dot(trans,[-q[0],-q[1],CAMERA_DISTANCE-q[2]])<=.001)continue;let rgb=[255,255,255];if(b.id===selectedId)rgb=[255,220,110];if(b.id===hoverId)rgb=rgb.map(v=>Math.min(255,v+15));const shade=.68+.32*Math.max(0,dot(trans,[-.28,.42,.86]));faces.push({size:pose.size,b,c,u,v,normal,hu:u.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),hv:v.reduce((s,x,i)=>s+Math.abs(x)*(b.s[i]/2-.035),0),rgb:rgb.map(x=>x*shade),turn,direction:DIR[b.d],exposed:!!shuffleAnimation||exposedFace(b,f,map)})}}
 if(renderer)renderer.render(faces,{camera,width,height,panX,panY,focal:cachedScale*CAMERA_DISTANCE,distance:CAMERA_DISTANCE});
 if(moves.size||shuffleAnimation)requestPaint();
 }
@@ -145,10 +145,10 @@ function bestKey(){return 'arrow-drift-random-race-hard-8x8x16-v3'+(isTrial()?'-
 function readBest(){try{const v=Number(localStorage.getItem(bestKey()));best=Number.isFinite(v)&&v>0?v:null}catch{best=null}$('best').textContent=best===null?'—':timeText(best)}
 function update(){
   if(startedAt!==null)$('startTimer').textContent=shuffleAnimation?'Shuffling…':'Run in progress';
- $('level').textContent=isTrial()?'Countdown time trial':'Hard time trial';$('dimension').textContent=noticeActive?'Auto-shuffled · No moves left':'8 × 8 × 16 GRID';$('remaining').textContent=blocks.length+' PIECES LEFT';$('progress').style.width=(100*(total-blocks.length)/total)+'%';$('shuffle').textContent='⤨ Shuffle · '+shuffles+'/'+preferences.shuffleLimit;$('shuffle').disabled=shuffles===0||locked||!!shuffleAnimation||moves.size>0;$('hint').textContent='✧ Hint · '+hints+'/3';$('hint').disabled=hints===0||locked||!!shuffleAnimation||moves.size>0;const selected=$('cubeSelect').value;$('cubeSelect').textContent='';for(const b of blocks){const o=document.createElement('option');o.value=b.id;o.textContent=b.p.map(v=>v+1).join(', ')+' · '+b.s.join('×')+' → '+names[b.d];$('cubeSelect').append(o)}if(blocks.some(b=>String(b.id)===selected))$('cubeSelect').value=selected;$('release').disabled=!!shuffleAnimation||!blocks.length;}
+ $('level').textContent=isTrial()?'Countdown time trial':'Hard time trial';$('dimension').textContent=noticeActive?'Auto-shuffled · No moves left':'8 × 8 × 16 GRID';$('remaining').textContent=blocks.length+' PIECES LEFT';$('progress').style.width=(100*(total-blocks.length)/total)+'%';$('shuffle').textContent='⤨ Shuffle · '+shuffles+'/'+preferences.shuffleLimit;$('shuffle').disabled=shuffles===0||locked||!!shuffleAnimation||moves.size>0;const selected=$('cubeSelect').value;$('cubeSelect').textContent='';for(const b of blocks){const o=document.createElement('option');o.value=b.id;o.textContent=b.p.map(v=>v+1).join(', ')+' · '+b.s.join('×')+' → '+names[b.d];$('cubeSelect').append(o)}if(blocks.some(b=>String(b.id)===selected))$('cubeSelect').value=selected;$('release').disabled=!!shuffleAnimation||!blocks.length;}
 function start(){restart()}
 function restart(){const puzzle=generate(randomSeed());dims=puzzle.dimensions;initial=flipArrows(puzzle.blocks,randomSeed(),.12);total=initial.length;resetRound()}
-function resetRound(){shuffleAnimation=null;noticeActive=false;blocks=initial.map(b=>({...b,p:[...b.p],s:[...b.s]}));usedShuffles=0;shuffles=preferences.shuffleLimit;hints=3;startedAt=null;finishedMs=null;moves.clear();hintId=null;locked=false;$('startTimer').disabled=false;$('startTimer').textContent='Start timer';readBest();update();$('status').textContent='';requestPaint()}
+function resetRound(){shuffleAnimation=null;noticeActive=false;blocks=initial.map(b=>({...b,p:[...b.p],s:[...b.s]}));usedShuffles=0;shuffles=preferences.shuffleLimit;startedAt=null;finishedMs=null;moves.clear();selectedId=null;locked=false;$('startTimer').disabled=false;$('startTimer').textContent='Start timer';readBest();update();$('status').textContent='';requestPaint()}
 function blockedOffset(move,now){
   const elapsed=Math.max(0,now-move.start);
   if(elapsed<move.out)return move.distance*elapsed/move.out;
@@ -233,7 +233,7 @@ function advanceMoves(now){
         const map=Puzzle3D.occupancy(blocks);
         if(!blocks.some(b=>Puzzle3D.canExitMap(b,map))){
           applyShuffle(flipArrows(blocks,randomSeed()));
-          hintId=null;
+          selectedId=null;
           $('status').textContent='No moves left. Arrows reshuffled.';
           noticeActive=true;
           clearTimeout(noticeTimer);
@@ -248,7 +248,7 @@ function advanceMoves(now){
 function release(b){
   if(shuffleAnimation||expireRound()||locked||!b||moves.has(b.id)||!blocks.includes(b))return;
   beginRun();
-  hintId=null;
+  selectedId=null;
   const gap=clearance(b);
   const exiting=!Number.isFinite(gap);
   const out=exiting?0:Math.max(160,gap*preferences.speed/3);
@@ -280,7 +280,7 @@ $('shuffle').onclick=()=>{
   applyShuffle(next);
   usedShuffles++;
   shuffles--;
-  hintId=null;
+  selectedId=null;
   update();
   $('status').textContent='Shuffled';
   requestPaint();
@@ -300,6 +300,10 @@ canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect()
 function finishPointer(e,cancelled=false){const p=pointers.get(e.pointerId);if(!p)return;const isTap=!cancelled&&pointers.size===1&&!p.suppress&&!p.moved;pointers.delete(e.pointerId);if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);if(pointers.size){preventGestureTap();pinchSnapshot()}else pinch=null;if(isTap)release(hit(p.x,p.y))}
 canvas.addEventListener('pointerup',e=>finishPointer(e));canvas.addEventListener('pointercancel',e=>finishPointer(e,true));canvas.addEventListener('lostpointercapture',e=>finishPointer(e,true));canvas.addEventListener('pointerleave',()=>{hoverId=null;requestPaint()});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();beginRun();zoom=Math.min(3,Math.max(.65,zoom-e.deltaY*.001));requestPaint()},{passive:false});canvas.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();beginRun();if(e.key==='ArrowLeft')turnStack('horizontal',-.18);if(e.key==='ArrowRight')turnStack('horizontal',.18);if(e.key==='ArrowUp')turnStack('vertical',.18);if(e.key==='ArrowDown')turnStack('vertical',-.18);requestPaint()}});
-$('left').onclick=()=>{beginRun();turnStack('horizontal',-Math.PI/2);requestPaint()};$('right').onclick=()=>{beginRun();turnStack('horizontal',Math.PI/2);requestPaint()};$('up').onclick=()=>{beginRun();turnStack('vertical',Math.PI/4);requestPaint()};$('down').onclick=()=>{beginRun();turnStack('vertical',-Math.PI/4);requestPaint()};$('home').onclick=()=>{orientation=null;yaw=-.6;pitch=-1.2;zoom=1;panX=0;panY=0;requestPaint()};$('zoomIn').onclick=()=>{beginRun();zoom=Math.min(3,zoom+.2);requestPaint()};$('zoomOut').onclick=()=>{beginRun();zoom=Math.max(.65,zoom-.2);requestPaint()};$('restart').onclick=()=>{if(!locked&&!moves.size)restart()};$('hint').onclick=()=>{if(shuffleAnimation||locked||moves.size||hints<=0)return;beginRun();const b=blocks.find(b=>canExit(b,blocks));if(b){hints--;hintId=b.id;update();const d=DIR[b.d];orientation=null;yaw=d[2]?-.6:Math.atan2(-d[0],-d[1])+.38;pitch=d[2]?(d[2]>0?-.35:.35-Math.PI):-1.2;$('cubeSelect').value=b.id;$('status').textContent='Highlighted';requestPaint()}};$('release').onclick=()=>release(blocks.find(b=>b.id===Number($('cubeSelect').value)));$('cubeSelect').onchange=()=>{beginRun();hintId=Number($('cubeSelect').value);requestPaint()};$('modal').addEventListener('cancel',e=>e.preventDefault());new ResizeObserver(resize).observe(canvas);start();resize();clock();
+$('restart').onclick=()=>{
+  $('settings').close();
+  restart();
+};
+$('release').onclick=()=>release(blocks.find(b=>b.id===Number($('cubeSelect').value)));$('cubeSelect').onchange=()=>{beginRun();selectedId=Number($('cubeSelect').value);requestPaint()};$('modal').addEventListener('cancel',e=>e.preventDefault());new ResizeObserver(resize).observe(canvas);start();resize();clock();
 
 

@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),P=require('./dist/puzzle.js');let now=0;const storage=new Map(),elements=new Map();function el(){return {textContent:'',value:'',style:{},disabled:false,children:[],replaceChildren(){this.children=[]},append(o){this.children.push(o)},addEventListener(){},setAttribute(){},getBoundingClientRect(){return{width:800,height:620,left:0,top:0}},getContext(){return{setTransform(){}}},showModal(){this.open=true},close(){this.open=false}}}const context=vm.createContext({setTimeout,clearTimeout,Puzzle3D:P,crypto:require('node:crypto').webcrypto,document:{getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)},createElement:el},window:{devicePixelRatio:1},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},requestAnimationFrame:()=>1,ResizeObserver:class{observe(){}},console});vm.runInContext(fs.readFileSync('dist/game.js','utf8'),context);const run=s=>vm.runInContext(s,context);
-assert.equal(run('elapsed()'),0);now=1000;run('beginRun()');now=2500;assert.equal(run('elapsed()'),1500);let count=run('blocks.length');run('release(blocks.find(b=>!canExit(b,blocks)))');run('var flash=moves.values().next().value');assert.ok(run('flash.distance>0'));assert.equal(run('blockedOffset(flash,flash.start+flash.out)'),run('flash.distance'));assert.equal(run('blockedOffset(flash,flash.start+flash.out+flash.back)'),0);now+=run('flash.out+flash.back');run('paint()');assert.equal(run('moves.size'),0);assert.equal(run('blocks.length'),count);assert.equal(run('locked'),false);assert.equal(run('elapsed()'),now-1000);const frozen=run('elapsed()');
+assert.equal(run('elapsed()'),0);now=1000;run('beginRun()');now=2500;assert.equal(run('elapsed()'),1500);let count=run('blocks.length');run('release(blocks.find(b=>!Puzzle3D.canExit(b,blocks)))');run('var flash=moves.values().next().value');assert.ok(run('flash.distance>0'));assert.equal(run('blockedOffset(flash,flash.start+flash.out)'),run('flash.distance'));assert.equal(run('blockedOffset(flash,flash.start+flash.out+flash.back)'),0);now+=run('flash.out+flash.back');run('paint()');assert.equal(run('moves.size'),0);assert.equal(run('blocks.length'),count);assert.equal(run('locked'),false);assert.equal(run('elapsed()'),now-1000);const frozen=run('elapsed()');
 for(let i=0;i<5;i++){
   elements.get('shuffle').onclick();
   now+=420;
@@ -19,7 +19,11 @@ now=3000;run('beginRun();blocks=[{id:77,p:[0,0,0],s:[2,2,1],d:1}]');now=8123;run
 const boardA=run('JSON.stringify(initial)');run('restart()');assert.notEqual(run('JSON.stringify(initial)'),boardA,'New round uses fresh geometry and arrows');assert.equal(run('bestKey()'),'arrow-drift-random-race-hard-8x8x16-v3');assert.equal(run('elapsed()'),0);assert.equal(run('shuffles'),5);
 run('yaw=0;pitch=0;zoom=1;cachedScale=computeScale()');const near=run('project([1,0,8])[0]-project([0,0,8])[0]'),far=run('project([1,0,-8])[0]-project([0,0,-8])[0]');assert.ok(near>far,'Farther objects must project smaller');const baseScale=run('computeScale()');run('yaw=2;pitch=-1.3');assert.equal(run('computeScale()'),baseScale,'Orbit must not auto-resize the grid');const point=[2,3,-4];run('yaw=.7;pitch=-.5');const roundtrip=run('uncamera(camera([2,3,-4]))');for(let i=0;i<3;i++)assert.ok(Math.abs(roundtrip[i]-point[i])<1e-10);run('blocks=[{id:9,p:[3,3,15],s:[2,2,1],d:4}];yaw=0;pitch=0;cachedScale=computeScale()');assert.equal(run('hit(width/2,height*.49).id'),9);assert.equal(run('hit(-1000,-1000)'),null);console.log('PASS: fresh random rounds, single personal-best category, perspective depth scaling, fixed orbit scale, inverse camera and 3D ray picking.');
 
-run('restart()');assert.equal(run('hints'),3);for(let i=0;i<4;i++)elements.get('hint').onclick();assert.equal(run('hints'),0);assert.equal(elements.get('hint').disabled,true);run('restart()');assert.equal(run('hints'),3);assert.equal(run('shuffles'),5);console.log('PASS: three-hint cap, disabled hint button, fresh-run lifeline reset and separate hard-mode records.');
+const previousPuzzle=run('initial');
+elements.get('restart').onclick();
+assert.notEqual(run('initial'),previousPuzzle);
+assert.equal(elements.get('settings').open,false);
+assert.equal(run('shuffles'),5);
 
 run(`resetRound();
 blocks=[
@@ -44,7 +48,7 @@ now+=800;
 run('paint()');
 assert.equal(run('moves.size'),0);
 assert.equal(run('position(blocks[0])[0]'),2);
-assert.ok(run('noticeActive && shuffles===preferences.shuffleLimit && blocks.some(b=>canExit(b,blocks))'));
+assert.ok(run('noticeActive && shuffles===preferences.shuffleLimit && blocks.some(b=>Puzzle3D.canExit(b,blocks))'));
 run('clearTimeout(noticeTimer)');
 console.log('PASS: temporary gap, two simultaneous exits and safe return');
 
