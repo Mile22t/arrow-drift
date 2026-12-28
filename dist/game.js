@@ -1,9 +1,9 @@
 'use strict';
-const {directions:DIR,names,canExit,generate,shuffle:shuffleDirections}=Puzzle3D;
+const {directions:DIR,names,canExit,generate,flipArrows}=Puzzle3D;
 const $=id=>document.getElementById(id),canvas=$('canvas'),renderer=typeof DepthRenderer==='function'?new DepthRenderer(canvas):null;
 const CAMERA_DISTANCE=48;
 function randomSeed(){const data=new Uint32Array(1);crypto.getRandomValues(data);return data[0]}
-let blocks=[],initial=[],dims=[8,8,16],total=1024,shuffles=5,hints=3,startedAt=null,finishedMs=null,best=null,yaw=-.6,pitch=-1.2,zoom=1,panX=0,panY=0,width=600,height=600,faces=[],hintId=null,hoverId=null,locked=false,frame=0;
+let blocks=[],initial=[],dims=[8,8,16],total=1024,shuffles=5,usedShuffles=0,hints=3,startedAt=null,finishedMs=null,best=null,yaw=-.6,pitch=-1.2,zoom=1,panX=0,panY=0,width=600,height=600,faces=[],hintId=null,hoverId=null,locked=false,frame=0;
 const normals=DIR;
 const bases=[[[0,0,1],[0,1,0]],[[0,0,1],[0,1,0]],[[1,0,0],[0,0,1]],[[1,0,0],[0,0,1]],[[1,0,0],[0,1,0]],[[1,0,0],[0,1,0]]];
 const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
@@ -40,10 +40,11 @@ function hit(x,y){const focal=cachedScale*CAMERA_DISTANCE,origin=uncamera([0,0,C
 function timeText(ms){const tenth=Math.floor(ms/100),seconds=Math.floor(tenth/10);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')+'.'+tenth%10}
 function elapsed(){return finishedMs??(startedAt===null?0:performance.now()-startedAt)}
 function beginRun(){if(!locked&&startedAt===null){startedAt=performance.now();$('startTimer').textContent='Run in progress';$('startTimer').disabled=true}}
-const preferences={speed:150,mode:'race',minutes:15};
+const preferences={speed:150,mode:'race',minutes:15,shuffleLimit:5};
 const settingsKey='arrow-drift-settings';
 try{
   const saved=JSON.parse(localStorage.getItem(settingsKey));
+  if(Number.isInteger(saved?.shuffleLimit)&&saved.shuffleLimit>=0&&saved.shuffleLimit<=99)preferences.shuffleLimit=saved.shuffleLimit;
   if([75,150,300].includes(saved?.speed))preferences.speed=saved.speed;
   if(saved?.mode==='trial')preferences.mode='trial';
   if(Number.isInteger(saved?.minutes)&&saved.minutes>=1&&saved.minutes<=120)preferences.minutes=saved.minutes;
@@ -70,6 +71,7 @@ function clock(){
   requestAnimationFrame(clock);
 }
 function openSettings(){
+  $('shuffleLimit').value=preferences.shuffleLimit;
   $('exitSpeed').value=preferences.speed;
   $('mode').value=preferences.mode;
   $('limit').value=preferences.minutes;
@@ -89,23 +91,26 @@ $('settingsForm').onsubmit=event=>{
   const mode=$('mode').value;
   const minutes=mode==='trial'?Number($('limit').value):preferences.minutes;
   const reset=mode!==preferences.mode||minutes!==preferences.minutes;
+  preferences.shuffleLimit=Number($('shuffleLimit').value);
+  shuffles=Math.max(0,preferences.shuffleLimit-usedShuffles);
   Object.assign(preferences,{speed:Number($('exitSpeed').value),mode,minutes});
   try{localStorage.setItem(settingsKey,JSON.stringify(preferences))}catch{}
   $('settings').close();
-  if(reset)resetRound();
+  if(reset)resetRound();else update();
 };
 function bestKey(){return 'arrow-drift-random-race-hard-8x8x16-v3'+(isTrial()?'-trial-'+preferences.minutes:'')}
 function readBest(){try{const v=Number(localStorage.getItem(bestKey()));best=Number.isFinite(v)&&v>0?v:null}catch{best=null}$('best').textContent=best===null?'—':timeText(best)}
-function update(){ $('level').textContent=isTrial()?'Countdown time trial':'Hard time trial';$('dimension').textContent='8 × 8 × 16 GRID';$('remaining').textContent=blocks.length+' PIECES LEFT';$('progress').style.width=(100*(total-blocks.length)/total)+'%';$('shuffle').textContent='⤨ Shuffle · '+shuffles+'/5';$('shuffle').disabled=shuffles===0||locked||moves.size>0;$('hint').textContent='✧ Hint · '+hints+'/3';$('hint').disabled=hints===0||locked||moves.size>0;const selected=$('cubeSelect').value;$('cubeSelect').textContent='';for(const b of blocks){const o=document.createElement('option');o.value=b.id;o.textContent=b.p.map(v=>v+1).join(', ')+' · '+b.s.join('×')+' → '+names[b.d];$('cubeSelect').append(o)}if(blocks.some(b=>String(b.id)===selected))$('cubeSelect').value=selected;$('release').disabled=!blocks.length;}
+function update(){ $('level').textContent=isTrial()?'Countdown time trial':'Hard time trial';$('dimension').textContent=noticeActive?'Auto-shuffled · No moves left':'8 × 8 × 16 GRID';$('remaining').textContent=blocks.length+' PIECES LEFT';$('progress').style.width=(100*(total-blocks.length)/total)+'%';$('shuffle').textContent='⤨ Shuffle · '+shuffles+'/'+preferences.shuffleLimit;$('shuffle').disabled=shuffles===0||locked||moves.size>0;$('hint').textContent='✧ Hint · '+hints+'/3';$('hint').disabled=hints===0||locked||moves.size>0;const selected=$('cubeSelect').value;$('cubeSelect').textContent='';for(const b of blocks){const o=document.createElement('option');o.value=b.id;o.textContent=b.p.map(v=>v+1).join(', ')+' · '+b.s.join('×')+' → '+names[b.d];$('cubeSelect').append(o)}if(blocks.some(b=>String(b.id)===selected))$('cubeSelect').value=selected;$('release').disabled=!blocks.length;}
 function start(){restart()}
-function restart(){const puzzle=generate(randomSeed());dims=puzzle.dimensions;initial=puzzle.blocks;total=initial.length;resetRound()}
-function resetRound(){blocks=initial.map(b=>({...b,p:[...b.p],s:[...b.s]}));shuffles=5;hints=3;startedAt=null;finishedMs=null;moves.clear();hintId=null;locked=false;$('startTimer').disabled=false;$('startTimer').textContent='Start timer';readBest();update();$('status').textContent='';requestPaint()}
+function restart(){const puzzle=generate(randomSeed());dims=puzzle.dimensions;initial=flipArrows(puzzle.blocks,randomSeed(),.12);total=initial.length;resetRound()}
+function resetRound(){noticeActive=false;blocks=initial.map(b=>({...b,p:[...b.p],s:[...b.s]}));usedShuffles=0;shuffles=preferences.shuffleLimit;hints=3;startedAt=null;finishedMs=null;moves.clear();hintId=null;locked=false;$('startTimer').disabled=false;$('startTimer').textContent='Start timer';readBest();update();$('status').textContent='';requestPaint()}
 function blockedOffset(move,now){
   const elapsed=Math.max(0,now-move.start);
   if(elapsed<move.out)return move.distance*elapsed/move.out;
   const t=Math.min(1,(elapsed-move.out)/move.back);
   return move.distance*(1-t*t*(3-2*t));
 }
+let noticeTimer,noticeActive=false;
 const moves=new Map();
 function visibleBlocks(){
   const visible=blocks.slice();
@@ -177,7 +182,21 @@ function advanceMoves(now){
     }
   }
   if(changed){
-    if(!blocks.length&&!moves.size&&!locked)finish();
+    if(!moves.size&&!locked){
+      if(!blocks.length)finish();
+      else{
+        const map=Puzzle3D.occupancy(blocks);
+        if(!blocks.some(b=>Puzzle3D.canExitMap(b,map))){
+          blocks=flipArrows(blocks,randomSeed());
+          hintId=null;
+          $('status').textContent='No moves left. Arrows reshuffled.';
+          noticeActive=true;
+          clearTimeout(noticeTimer);
+          noticeTimer=setTimeout(()=>{noticeActive=false;$('dimension').textContent='8 × 8 × 16 GRID'},2000);
+          requestPaint();
+        }
+      }
+    }
     update();
   }
 }
@@ -207,8 +226,20 @@ function release(b){
   update();
   requestPaint();
 }
-function finish(){locked=true;if(finishedMs===null)finishedMs=elapsed();const record=best===null||finishedMs<best;if(record){best=finishedMs;try{localStorage.setItem(bestKey(),String(best))}catch{}}readBest();$('resultLabel').textContent=record?'NEW PERSONAL BEST':'CHALLENGE COMPLETE';$('result').textContent=timeText(finishedMs);$('resultText').textContent='All '+total+' pieces cleared. '+(5-shuffles)+' of 5 shuffles used. Personal best: '+timeText(best??finishedMs)+'.';$('continue').textContent='Race a new random puzzle';$('continue').onclick=()=>{$('modal').close();restart()};$('modal').showModal();update()}
-$('shuffle').onclick=()=>{if(locked||moves.size||shuffles<=0)return;beginRun();blocks=shuffleDirections(blocks,Math.floor(Math.random()*4294967296));shuffles--;hintId=null;update();$('status').textContent='Shuffled';requestPaint()};
+function finish(){locked=true;if(finishedMs===null)finishedMs=elapsed();const record=best===null||finishedMs<best;if(record){best=finishedMs;try{localStorage.setItem(bestKey(),String(best))}catch{}}readBest();$('resultLabel').textContent=record?'NEW PERSONAL BEST':'CHALLENGE COMPLETE';$('result').textContent=timeText(finishedMs);$('resultText').textContent='All '+total+' pieces cleared. '+usedShuffles+' shuffles used. Personal best: '+timeText(best??finishedMs)+'.';$('continue').textContent='Race a new random puzzle';$('continue').onclick=()=>{$('modal').close();restart()};$('modal').showModal();update()}
+$('shuffle').onclick=()=>{
+  if(locked||moves.size||shuffles<=0)return;
+  const next=flipArrows(blocks,randomSeed(),.65);
+  if(!next.some((b,i)=>b.d!==blocks[i].d))return;
+  beginRun();
+  blocks=next;
+  usedShuffles++;
+  shuffles--;
+  hintId=null;
+  update();
+  $('status').textContent='Shuffled';
+  requestPaint();
+};
 $('startTimer').onclick=beginRun;
 
 // Spin about the 16-cell Z axis before tipping around screen X.

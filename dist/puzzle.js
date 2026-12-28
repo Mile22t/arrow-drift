@@ -54,5 +54,26 @@ if(result.length===blocks.length)throw Error('Unable to assign puzzle directions
 return assignDirections(result,random,true)}
 function generate(level){const random=rng(level*7919),map=new Set(),blocks=[];for(let z=0;z<16;z++)for(let y=0;y<8;y++)for(let x=0;x<8;x++){const p=[x,y,z];if(map.has(key(p)))continue;const r=random(),bars=shuffled([[2,1,1],[1,2,1],[1,1,2]],random),slabs=shuffled([[2,2,1],[2,1,2],[1,2,2]],random),sizes=r<.24?[...slabs,...bars,[1,1,1]]:r<.55?[...bars,[1,1,1]]:[[1,1,1]];let s=sizes.find(s=>p.every((v,i)=>v+s[i]<=dimensions[i])&&occupiedCells({p,s}).every(c=>!map.has(key(c))));const b={id:blocks.length,p,s,d:0};blocks.push(b);for(const c of occupiedCells(b))map.add(key(c))}return{dimensions:[...dimensions],blocks:assignDirections(blocks,random,true)}}
 function shuffle(blocks,seed){return assignDirections(blocks,rng(seed))}
-const api={dimensions,directions,names,key,occupiedCells,occupancy,travelLimit,canExitMap,canExit,generate,shuffle,pieceLines,runAllowed};root.Puzzle3D=api;if(typeof module!=='undefined')module.exports=api;
+// Store the original solvable signs so any subset can recover on the same axes.
+function flipArrows(blocks,seed,fraction=0.5){
+  const random=rng(seed);
+  const map=occupancy(blocks);
+  const lines=pieceLines(blocks,map);
+  const assigned=new Map(blocks.map(b=>[b.id,b.d]));
+  const result=blocks.map(b=>({...b,solution:b.solution??b.d}));
+  const exits=new Set(result.filter(b=>canExitMap(b,map)).map(b=>b.id));
+  for(const b of shuffled([...result],random)){
+    const reverse=b.d^1;
+    const opens=canExitMap({...b,d:reverse},map);
+    if(exits.size===1 && exits.has(b.id) && !opens)continue;
+    if(random()>=fraction || !runAllowed(b.id,reverse,assigned,lines))continue;
+    b.d=reverse;
+    assigned.set(b.id,reverse);
+    if(opens)exits.add(b.id);
+    else exits.delete(b.id);
+  }
+  if(!exits.size)for(const b of result)b.d=b.solution;
+  return result;
+}
+const api={flipArrows,dimensions,directions,names,key,occupiedCells,occupancy,travelLimit,canExitMap,canExit,generate,shuffle,pieceLines,runAllowed};root.Puzzle3D=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

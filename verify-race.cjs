@@ -1,4 +1,4 @@
-const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),P=require('./dist/puzzle.js');let now=0;const storage=new Map(),elements=new Map();function el(){return {textContent:'',value:'',style:{},disabled:false,children:[],replaceChildren(){this.children=[]},append(o){this.children.push(o)},addEventListener(){},setAttribute(){},getBoundingClientRect(){return{width:800,height:620,left:0,top:0}},getContext(){return{setTransform(){}}},showModal(){this.open=true},close(){this.open=false}}}const context=vm.createContext({Puzzle3D:P,crypto:require('node:crypto').webcrypto,document:{getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)},createElement:el},window:{devicePixelRatio:1},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},requestAnimationFrame:()=>1,ResizeObserver:class{observe(){}},console});vm.runInContext(fs.readFileSync('dist/game.js','utf8'),context);const run=s=>vm.runInContext(s,context);
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),P=require('./dist/puzzle.js');let now=0;const storage=new Map(),elements=new Map();function el(){return {textContent:'',value:'',style:{},disabled:false,children:[],replaceChildren(){this.children=[]},append(o){this.children.push(o)},addEventListener(){},setAttribute(){},getBoundingClientRect(){return{width:800,height:620,left:0,top:0}},getContext(){return{setTransform(){}}},showModal(){this.open=true},close(){this.open=false}}}const context=vm.createContext({setTimeout,clearTimeout,Puzzle3D:P,crypto:require('node:crypto').webcrypto,document:{getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)},createElement:el},window:{devicePixelRatio:1},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>now},requestAnimationFrame:()=>1,ResizeObserver:class{observe(){}},console});vm.runInContext(fs.readFileSync('dist/game.js','utf8'),context);const run=s=>vm.runInContext(s,context);
 assert.equal(run('elapsed()'),0);now=1000;run('beginRun()');now=2500;assert.equal(run('elapsed()'),1500);let count=run('blocks.length');run('release(blocks.find(b=>!canExit(b,blocks)))');run('var flash=moves.values().next().value');assert.ok(run('flash.distance>0'));assert.equal(run('blockedOffset(flash,flash.start+flash.out)'),run('flash.distance'));assert.equal(run('blockedOffset(flash,flash.start+flash.out+flash.back)'),0);now+=run('flash.out+flash.back');run('paint()');assert.equal(run('moves.size'),0);assert.equal(run('blocks.length'),count);assert.equal(run('locked'),false);assert.equal(run('elapsed()'),now-1000);for(let i=0;i<6;i++)elements.get('shuffle').onclick();assert.equal(run('shuffles'),0);assert.equal(elements.get('shuffle').disabled,true);assert.equal(run('elapsed()'),now-1000);run('restart()');assert.equal(run('shuffles'),5);assert.equal(run('elapsed()'),0);assert.equal(run('startedAt'),null);
 now=3000;run('beginRun();blocks=[{id:77,p:[0,0,0],s:[2,2,1],d:1}]');now=8123;run('release(blocks[0])');assert.equal(run('finishedMs'),5123);now=9000;run('finish()');assert.equal(run('best'),5123);assert.equal(elements.get('modal').open,true);assert.equal(elements.get('timer').textContent,'00:00.0');run('restart()');assert.equal(run('best'),5123);assert.equal(elements.get('best').textContent,'00:05.1');now=10000;run('beginRun()');now=17000;run('finish()');assert.equal(run('best'),5123);console.log('PASS: clock start/reset/freeze, blocked move without penalty, five-shuffle cap, unchanged running timer, saved best and slower-run protection.');
 
@@ -9,9 +9,9 @@ run('restart()');assert.equal(run('hints'),3);for(let i=0;i<4;i++)elements.get('
 
 run(`resetRound();
 blocks=[
-  {id:1,p:[2,2,2],s:[1,1,1],d:0},
+  {id:1,p:[2,2,2],s:[1,1,1],d:0,solution:1},
   {id:2,p:[2,0,2],s:[1,1,1],d:2},
-  {id:3,p:[6,2,2],s:[1,1,1],d:1},
+  {id:3,p:[6,2,2],s:[1,1,1],d:1,solution:0},
   {id:4,p:[7,7,7],s:[1,1,1],d:0}
 ];
 release(blocks[0]);`);
@@ -30,6 +30,8 @@ now+=800;
 run('paint()');
 assert.equal(run('moves.size'),0);
 assert.equal(run('position(blocks[0])[0]'),2);
+assert.ok(run('noticeActive && shuffles===preferences.shuffleLimit && blocks.some(b=>canExit(b,blocks))'));
+run('clearTimeout(noticeTimer)');
 console.log('PASS: temporary gap, two simultaneous exits and safe return');
 
 for(let direction=0;direction<6;direction++){
