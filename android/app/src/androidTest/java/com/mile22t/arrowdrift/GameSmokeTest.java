@@ -89,13 +89,26 @@ public class GameSmokeTest {
         System.out.println("ArrowDrift test: gesture completed zoom=" + js(webView, "zoom"));
         assertTrue("Real two-finger input must zoom the puzzle", Double.parseDouble(js(webView, "zoom")) > 1.4);
         assertEquals("Pinching must not release a piece", piecesBeforeGesture, js(webView, "blocks.length"));
-        js(webView, "document.getElementById('home').click()");
+        js(webView, "document.getElementById('gear').click()");
 
         assertEquals("true", js(webView, "['2×1×1','1×2×1','1×1×2','2×2×1','2×1×2','1×2×2'].every(s=>document.getElementById('cubeSelect').textContent.includes(s))"));
-        assertEquals("true", js(webView, "(()=>{const a=blocks.length;document.getElementById('hint').click();document.getElementById('release').click();return blocks.length===a-1})()"));
-        Thread.sleep(500);
-        assertEquals("true", js(webView, "(()=>{for(let i=0;i<5;i++)document.getElementById('shuffle').click();return shuffles===0 && document.getElementById('shuffle').disabled})()"));
-        assertEquals("true", js(webView, "(()=>{document.getElementById('hint').click();document.getElementById('hint').click();return hints===0 && document.getElementById('hint').disabled && startedAt!==null})()"));
+        assertEquals("true", js(webView, "$('settings').open && !!document.querySelector('#settings #restart') && !document.querySelector('#hint,.view-controls')"));
+        js(webView, "$('restart').click()");
+        assertEquals("true", js(webView, "!$('settings').open && startedAt===null"));
+        assertEquals("true", js(webView,
+            "(()=>{const count=blocks.length;const map=Puzzle3D.occupancy(blocks);" +
+            "const piece=blocks.find(b=>Puzzle3D.canExitMap(b,map));" +
+            "$('cubeSelect').value=piece.id;$('release').click();return blocks.length===count-1})()"));
+        deadline = System.currentTimeMillis() + 15000;
+        while (System.currentTimeMillis() < deadline && !"true".equals(js(webView, "moves.size===0 && !shuffleAnimation"))) {
+            Thread.sleep(100);
+        }
+        assertEquals("true", js(webView, "(()=>{const before=shuffles;$('shuffle').click();return shuffles===before-1 && startedAt!==null})()"));
+        deadline = System.currentTimeMillis() + 15000;
+        while (System.currentTimeMillis() < deadline && !"true".equals(js(webView, "!shuffleAnimation"))) {
+            Thread.sleep(100);
+        }
+        assertEquals("true", js(webView, "!$('shuffle').disabled && shuffles===4"));
         assertEquals("true", js(webView, "(()=>{localStorage.setItem('android-smoke','ok');return localStorage.getItem('android-smoke')==='ok'})()"));
     }
 }
