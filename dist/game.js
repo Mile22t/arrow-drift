@@ -11,7 +11,14 @@ const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.redu
 let orientation=null,orientationYaw=null,orientationPitch=null;
 function viewMatrix(){if(!orientation||orientationYaw!==yaw||orientationPitch!==pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);orientation=[[c,-s,0],[a*s,a*c,-b],[b*s,b*c,a]];orientationYaw=yaw;orientationPitch=pitch}return orientation}
 function camera(p){return viewMatrix().map(row=>dot(row,p))}
-function turnStack(axis,angle){if(axis==='horizontal')yaw+=angle;else pitch+=angle}
+// The stack's long axis projects upward when -sin(pitch) is positive.
+function spinDirection(tilt){
+  return Math.sin(tilt)>1e-10 ? -1 : 1;
+}
+function turnStack(axis,angle){
+  if(axis==='horizontal')yaw+=angle*spinDirection(pitch);
+  else pitch+=angle;
+}
 let cachedScale=1;
 function computeScale(){return Math.min(width,height)*.78/Math.hypot(...dims)*zoom}
 function scale(){return cachedScale}
@@ -197,7 +204,7 @@ $('startTimer').onclick=beginRun;
 
 // Spin about the 16-cell Z axis before tipping around screen X.
 function dragTurn(dx,dy){
-  yaw+=dx*.0115;
+  yaw+=dx*.0115*spinDirection(pitch+dy*.0115/2);
   pitch+=dy*.0115;
 }
 const pointers=new Map();let pinch=null;

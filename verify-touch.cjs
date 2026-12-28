@@ -17,8 +17,25 @@ for(const tilt of [-1.2,0,.65,Math.PI]){
   assert.ok(Math.abs(corner()[0]-start[0])>1);
   swipe(0,55);
   assert.notDeepEqual(ends(),before);
+  swipe(0,-55);
+  swipe(-90,0);
+  swipe(90,55);
   swipe(-90,-55);
   start.forEach((v,i)=>assert.ok(Math.abs(corner()[i]-v)<1e-9));
 }
 assert.equal(run('tapCount'),1);
 console.log('PASS: both ends fixed during spin, vertical flip, diagonal return');
+
+for(const tilt of [-1.2,1.2,Math.PI+1.2,-Math.PI-1.2]){
+  for(const dx of [-45,45]){
+    run('pitch='+tilt+';yaw=0');
+    const front=[0,Math.sign(Math.sin(tilt))*4,0];
+    const screenX=()=>run('project(['+front.join(',')+'])[0]');
+    const start=screenX();
+    swipe(dx,0);
+    assert.ok((screenX()-start)*dx>0,'Front face must follow drag at tilt '+tilt);
+    swipe(-dx,0);
+    assert.ok(Math.abs(screenX()-start)<1e-8);
+  }
+}
+console.log('PASS: front face follows left and right drags upright and upside down.');
